@@ -17,6 +17,13 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from gait.features import freq_domain as fd
+from gait.features import time_domain as td
+
+_TIME = {"mean": td.window_mean, "std": td.window_std, "var": td.window_var,
+         "rms": td.window_rms, "cov": td.window_cov}
+_FREQ = {"dominant_freq": fd.dominant_frequency, "spectral_entropy": fd.spectral_entropy}
+
 ID_COLUMNS = ["subject_id", "label", "window_idx"]
 SEP = "__"
 
@@ -30,7 +37,24 @@ def extract_features(X: np.ndarray, channels: Sequence[str], fcfg: Mapping[str, 
 
     K5'in demo için tek bir kaydı da bu fonksiyonla dönüştüreceğini unutma.
     """
-    raise NotImplementedError("K2: time_domain + freq_domain + asimetri fonksiyonlarını birleştir")
+    X = np.asarray(X, dtype=float)
+    channels = list(channels)
+    if X.ndim != 3 or X.shape[2] != len(channels):
+        raise ValueError(f"X (N, L, {len(channels)}) olmalı, {X.shape} geldi.")
+    detrend = fcfg.get("detrend", "constant")
+    cols: dict[str, np.ndarray] = {}
+    blocks = {name: _TIME[name](X) for name in fcfg.get("time_domain", [])}
+    blocks.update({name: _FREQ[name](X, detrend) for name in fcfg.get("freq_domain", [])})
+    for ci, ch in enumerate(channels):           # kanal-öncelikli sıra: okunması kolay
+        for name, M in blocks.items():
+            cols[feature_name(ch, name)] = M[:, ci]
+    idx = {c: i for i, c in enumerate(channels)}
+    for left, right in fcfg.get("asymmetry_pairs", []):
+        cols[f"asym{SEP}{left}{SEP}{right}"] = td.asymmetry_index(X, idx[left], idx[right])
+    df = pd.DataFrame(cols, dtype=np.float64)
+    if not np.isfinite(df.to_numpy()).all():
+        raise ValueError("Özellik çıkarımı NaN/inf üretti – girdi pencerelerini kontrol et.")
+    return df
 
 
 def build_feature_table(

@@ -22,27 +22,38 @@ import numpy as np
 
 def window_mean(X: np.ndarray) -> np.ndarray:
     """(N, L, C) → (N, C)"""
-    raise NotImplementedError("K2: uygula")
+    return np.mean(X, axis=1)
 
 
 def window_std(X: np.ndarray) -> np.ndarray:
     """(N, L, C) → (N, C), ddof=1"""
-    raise NotImplementedError("K2: uygula")
+    return np.std(X, axis=1, ddof=1)
 
 
 def window_var(X: np.ndarray) -> np.ndarray:
-    raise NotImplementedError("K2: uygula")
+    return np.var(X, axis=1, ddof=1)
 
 
 def window_rms(X: np.ndarray) -> np.ndarray:
-    raise NotImplementedError("K2: uygula")
+    return np.sqrt(np.mean(np.square(X), axis=1))
 
 
 def window_cov(X: np.ndarray) -> np.ndarray:
     """Değişim katsayısı [%]."""
-    raise NotImplementedError("K2: uygula")
+    mu = window_mean(X)
+    sd = window_std(X)
+    out = np.zeros_like(mu)
+    ok = mu > 0                      # μ ≤ 0 fizyolojik değil → 0 (NaN üretme)
+    out[ok] = 100.0 * sd[ok] / mu[ok]
+    return out
 
 
 def asymmetry_index(X: np.ndarray, left: int, right: int) -> np.ndarray:
     """(N, L, C) ve kanal indeksleri → (N,) [%]"""
-    raise NotImplementedError("K2: uygula")
+    mu = window_mean(X)
+    ml, mr = mu[:, left], mu[:, right]
+    denom = 0.5 * (ml + mr)
+    out = np.zeros_like(ml)
+    ok = denom > 0
+    out[ok] = 100.0 * np.abs(ml[ok] - mr[ok]) / denom[ok]
+    return out
