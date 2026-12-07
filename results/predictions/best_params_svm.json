@@ -1,0 +1,37 @@
+[
+  {
+    "fold": 0,
+    "inner_score": 0.48264152822879297,
+    "C": 10,
+    "gamma": "scale",
+    "kernel": "rbf"
+  },
+  {
+    "fold": 1,
+    "inner_score": 0.597004304715898,
+    "C": 1,
+    "gamma": "scale",
+    "kernel": "rbf"
+  },
+  {
+    "fold": 2,
+    "inner_score": 0.586369405678405,
+    "C": 1,
+    "gamma": 0.01,
+    "kernel": "rbf"
+  },
+  {
+    "fold": 3,
+    "inner_score": 0.6835022208185965,
+    "C": 1,
+    "gamma": "scale",
+    "kernel": "rbf"
+  },
+  {
+    "fold": 4,
+    "inner_score": 0.6267975582409441,
+    "C": 10,
+    "gamma": "scale",
+    "kernel": "rbf"
+  }
+]

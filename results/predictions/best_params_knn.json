@@ -1,0 +1,32 @@
+[
+  {
+    "fold": 0,
+    "inner_score": 0.4494841544091052,
+    "n_neighbors": 9,
+    "weights": "uniform"
+  },
+  {
+    "fold": 1,
+    "inner_score": 0.5342434672477285,
+    "n_neighbors": 15,
+    "weights": "distance"
+  },
+  {
+    "fold": 2,
+    "inner_score": 0.5950167020637963,
+    "n_neighbors": 15,
+    "weights": "distance"
+  },
+  {
+    "fold": 3,
+    "inner_score": 0.6293513188069387,
+    "n_neighbors": 15,
+    "weights": "uniform"
+  },
+  {
+    "fold": 4,
+    "inner_score": 0.6123618663799518,
+    "n_neighbors": 9,
+    "weights": "distance"
+  }
+]
