@@ -122,6 +122,8 @@ def main() -> None:
     print(summary.to_string())
     print(f"X shape: {w['X_clean'].shape}  |  geçersiz adım oranı (medyan): "
           f"%{report['pct_invalid'].median():.2f}  |  atılan denek: {int(report['dropped'].sum())}")
+    for _, r in report[report["dropped"]].iterrows():
+        print(f"  atıldı: {r['subject_id']} – {r['drop_reason']}")
 
 
 if __name__ == "__main__":

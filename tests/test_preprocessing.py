@@ -145,3 +145,25 @@ def test_make_windows_never_cross_subjects(cfg, small_steps):
     np.testing.assert_array_equal(out["X_clean"][i, hop:], out["X_clean"][i + 1, : w["length"] - hop])
     assert set(out["groups"]) == set(clean.subject_id)
     assert (pd.Series(out["y"]).groupby(out["groups"]).nunique() == 1).all()
+
+
+def test_sensor_failure_subject_is_dropped_not_crash(cfg):
+    """hunt20 gibi: bir ayağın adım süresi kayıt boyunca donmuş/imkânsız → denek atılır, hattı çökertmez."""
+    import pandas as pd
+    from gait.preprocessing.cleaning import clean_all
+    d = cfg["data"]
+    rng = np.random.default_rng(0)
+    rows = []
+    for sid, lab, broken in [("control1", 0, False), ("hunt20", 2, True)]:
+        n = 300
+        t = np.cumsum(np.full(n, 1.1))
+        vals = {c: rng.normal(1.1, 0.02, n) if c.startswith(("stride", "stance")) else rng.normal(0.4, 0.01, n)
+                for c in d["channels"]}
+        if broken:
+            vals["stride_r"] = np.full(n, 42.91)
+        rows.append(pd.DataFrame({"subject_id": sid, "label": lab, d["time_column"]: t, **vals}))
+    steps = pd.concat(rows, ignore_index=True)
+    clean, rep = clean_all(steps, cfg["preprocessing"], d["time_column"], d["channels"])
+    assert set(clean["subject_id"]) == {"control1"}
+    r = rep.set_index("subject_id").loc["hunt20"]
+    assert bool(r["dropped"]) and "stride_r" in r["drop_reason"]
