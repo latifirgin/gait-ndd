@@ -1,0 +1,15 @@
+{
+  "name": "Adım – Yürüyüş Ölçümü",
+  "short_name": "Adım",
+  "description": "Telefonla 1–2 dakikalık yürüyüş ölçümü: tempo, düzenlilik ve simetri.",
+  "lang": "tr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F3F5F2",
+  "theme_color": "#0E6E64",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}
