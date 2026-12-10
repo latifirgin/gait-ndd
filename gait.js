@@ -34,18 +34,18 @@
   /** Düzensiz zaman damgalı örnekleri sabit FS'e enterpole eder. */
   function resample(samples, fs = FS) {
     const s = samples.filter(p => [p.t, p.x, p.y, p.z].every(Number.isFinite)).sort((a, b) => a.t - b.t);
-    if (s.length < 2) return { t: [], mag: [] };
+    if (s.length < 2) return { t: [], mag: [], gx: [], gy: [], gz: [] };
     const t0 = s[0].t, t1 = s[s.length - 1].t, n = Math.floor((t1 - t0) * fs) + 1;
-    const t = new Array(n), mag = new Array(n);
+    const t = new Array(n), mag = new Array(n), gx = new Array(n), gy = new Array(n), gz = new Array(n);
     let j = 0;
     for (let i = 0; i < n; i++) {
       const ti = t0 + i / fs;
       while (j < s.length - 2 && s[j + 1].t < ti) j++;
       const a = s[j], b = s[j + 1], w = b.t > a.t ? (ti - a.t) / (b.t - a.t) : 0;
       const x = a.x + w * (b.x - a.x), y = a.y + w * (b.y - a.y), z = a.z + w * (b.z - a.z);
-      t[i] = ti - t0; mag[i] = Math.hypot(x, y, z);
+      t[i] = ti - t0; mag[i] = Math.hypot(x, y, z); gx[i] = x; gy[i] = y; gz[i] = z;
     }
-    return { t, mag };
+    return { t, mag, gx, gy, gz };
   }
 
   /** RBJ biquad katsayıları (Q = 1/√2 → 2. derece Butterworth). */
@@ -104,13 +104,56 @@
     return { value: best, lag: at };
   }
 
+  /** Basit DFT güç spektrumu, [fLo, fHi] aralığında df adımlarla. */
+  function powerSpectrum(x, fs, fLo, fHi, df = 0.05) {
+    const freqs = [], P = [];
+    for (let f = fLo; f <= fHi + 1e-9; f += df) {
+      let re = 0, im = 0; const w = 2 * Math.PI * f / fs;
+      for (let i = 0; i < x.length; i++) { re += x[i] * Math.cos(w * i); im -= x[i] * Math.sin(w * i); }
+      freqs.push(f); P.push((re * re + im * im) / x.length);
+    }
+    return { freqs, P };
+  }
+
+  /**
+   * "Bu kayıt yürüyüşe benziyor mu?" denetimi. Elde sallama, telefonu masada titretme vb.
+   * kayıtları reddeder. Eşikler muhafazakârdır; gerçek kayıtlarla ayarlanacak (CALIB).
+   * @returns {{ok:boolean, reason?:string, features:object}}
+   */
+  const CALIB = { minMagStd: 0.35, maxMagStd: 9.0, minKurtosis: 2.3, minCadence: 60, maxCadence: 150, minStrideReg: 0.25, maxFlatFrac: 0.85 };
+  function kurtosis(a) {
+    const m = mean(a); let s2 = 0, s4 = 0;
+    for (const v of a) { const d = (v - m) ** 2; s2 += d; s4 += d * d; }
+    s2 /= a.length; s4 /= a.length; return s2 > 0 ? s4 / (s2 * s2) : 0;
+  }
+  /**
+   * "Bu kayıt yürüyüşe benziyor mu?" denetimi.
+   * Yürüyüşte her topuk vuruşu sivri bir ivme darbesi üretir → ham |a| sinyalinin basıklığı (kurtosis) yüksektir.
+   * Elde sallama ya da titreşim yumuşak, sinüs benzeri bir dalgadır → basıklık ≈ 1.5–2.
+   * Eşikler muhafazakârdır; gerçek iPhone kayıtlarıyla ayarlanacak (CALIB).
+   */
+  function walkingCheck(rawSeg, gseg, strideReg, cadence) {
+    const magStd = std(rawSeg), kurt = kurtosis(rawSeg);
+    const mx = mean(gseg.x), my = mean(gseg.y), mz = mean(gseg.z), gn = Math.hypot(mx, my, mz) || 1;
+    const flatFrac = Math.abs(mz) / gn;
+    const features = { mag_std: magStd, kurtosis: kurt, cadence_spm: cadence, stride_regularity: strideReg, flat_fraction: flatFrac };
+    const no = reason => ({ ok: false, reason, features });
+    if (magStd < CALIB.minMagStd) return no("Hareket çok zayıf; yürüyüş algılanmadı.");
+    if (magStd > CALIB.maxMagStd) return no("Hareket yürüyüş için fazla sert; telefon sallanmış ya da düşmüş olabilir.");
+    if (flatFrac > CALIB.maxFlatFrac) return no("Telefon düz duruyor; cepte değil gibi. Telefonu ön cebinize dik yerleştirip tekrar deneyin.");
+    if (cadence < CALIB.minCadence || cadence > CALIB.maxCadence) return no(`Ritim yürüyüş aralığının dışında (${cadence.toFixed(0)} adım/dk).`);
+    if (kurt < CALIB.minKurtosis) return no("Sinyalde topuk vuruşlarına özgü darbeler yok; telefon elde sallanmış ya da titreşmiş olabilir.");
+    if (strideReg < CALIB.minStrideReg) return no("Adımlar arasında yürüyüşe özgü tekrar eden desen bulunamadı.");
+    return { ok: true, features };
+  }
+
   /**
    * Ana fonksiyon.
    * @returns {object} ölçütler + uyarılar; yeterli veri yoksa {ok:false, error}
    */
   function analyze(samples, opts = {}) {
     const trim = opts.trimSeconds ?? 3, fs = FS;
-    const { t, mag } = resample(samples, fs);
+    const { t, mag, gx, gy, gz } = resample(samples, fs);
     const dur = t.length ? t[t.length - 1] : 0;
     if (dur < 2 * trim + 10) return { ok: false, error: `Kayıt çok kısa (${dur.toFixed(0)} s). En az ${2 * trim + 10} s yürüyün.` };
 
@@ -148,8 +191,12 @@
     const ad1 = peakNear(r, medStep * fs, 0.25 * medStep * fs);
     const ad2 = peakNear(r, 2 * medStep * fs, 0.35 * medStep * fs);
 
+    const wc = walkingCheck(mag.slice(a, b), { x: gx.slice(a, b), y: gy.slice(a, b), z: gz.slice(a, b) }, ad2.value, 60 / mean(steps));
+    if (!wc.ok) return { ok: false, notWalking: true, error: wc.reason + " Bu kayıt değerlendirilmedi.", features: wc.features };
+
     const res = {
       ok: true,
+      walking_features: wc.features,
       duration_s: dur,
       analyzed_s: segT.length ? segT[segT.length - 1] - segT[0] : 0,
       step_count: peaks.length,
@@ -190,7 +237,7 @@
     return v >= r.lo && v <= r.hi ? "good" : "warn";
   }
 
-  const api = { FS, analyze, resample, bandpass, findPeaks, autocorr, REFERENCE, rate, mean, std, median };
+  const api = { FS, CALIB, walkingCheck, kurtosis, analyze, resample, bandpass, findPeaks, autocorr, REFERENCE, rate, mean, std, median };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Gait = api;
 })(typeof window !== "undefined" ? window : globalThis);
