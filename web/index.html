@@ -433,7 +433,12 @@ function render(raw, meta) {
   $("resTitle").textContent = meta.tag || "Ölçüm sonucu";
   $("resMeta").textContent = dateTxt(meta.date) + (meta.demo ? ", örnek veri" : "") + (r.ok ? `, ${fmt(r.analyzed_s, 0)} saniye yürüyüş analiz edildi` : "");
   $("resErr").classList.toggle("hidden", r.ok); $("resBody").classList.toggle("hidden", !r.ok); $("report").classList.toggle("hidden", !r.ok);
-  if (!r.ok) { $("resErr").textContent = r.error; return; }
+  if (!r.ok) {
+    $("resTitle").textContent = r.notWalking ? "Yürüyüş algılanmadı" : "Ölçüm tamamlanamadı";
+    const f = r.features ? Object.entries(r.features).map(([k, v]) => `${k}=${Number.isFinite(v) ? v.toFixed(2) : v}`).join(", ") : "";
+    $("resErr").innerHTML = `${esc(r.error)}${f ? `<p class="small mute" style="margin-top:8px">Teknik değerler: ${esc(f)}</p>` : ""}`;
+    return;
+  }
 
   const iv = []; for (let i = 1; i < r.step_times.length; i++) { const d = r.step_times[i] - r.step_times[i - 1]; if (d >= 0.25 && d <= 1.5) iv.push(d); }
   drawFence($("resFence"), iv.slice(0, 60));
