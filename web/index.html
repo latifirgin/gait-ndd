@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0f1720">
+<title>Adım – Yürüyüş Ölçümü</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#15202b; --mute:#5b6773; --line:#e3e7ec; --acc:#1f6feb;
+          --good:#2e8b57; --warn:#d08b16; --bad:#c2413b; --r:16px; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; background:var(--bg); color:var(--ink);
+    font:16px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif; }
+  main { max-width:520px; margin:0 auto; padding:calc(env(safe-area-inset-top) + 18px) 18px 40px; }
+  h1 { font-size:28px; margin:4px 0 2px; letter-spacing:-.02em; }
+  h2 { font-size:18px; margin:26px 0 10px; }
+  .sub { color:var(--mute); margin:0 0 18px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:var(--r); padding:16px; margin:12px 0; }
+  .steps { margin:0; padding-left:22px; } .steps li { margin:6px 0; }
+  .seg { display:flex; background:#e9edf1; border-radius:12px; padding:3px; margin:6px 0 14px; }
+  .seg button { flex:1; border:0; background:none; padding:10px; border-radius:9px; font:inherit; color:var(--mute); }
+  .seg button.on { background:#fff; color:var(--ink); font-weight:600; box-shadow:0 1px 3px rgba(0,0,0,.08); }
+  .btn { display:block; width:100%; border:0; border-radius:14px; padding:16px; font:600 17px/1 inherit;
+         background:var(--acc); color:#fff; margin:10px 0; }
+  .btn.ghost { background:#fff; color:var(--ink); border:1px solid var(--line); font-weight:500; }
+  .btn:disabled { opacity:.5; }
+  label.f { display:block; font-size:14px; color:var(--mute); margin:4px 0; }
+  input[type=text] { width:100%; padding:12px; border:1px solid var(--line); border-radius:12px; font:inherit; }
+  .disc { font-size:13px; color:var(--mute); margin-top:18px; }
+  .err { background:#fdecea; border-color:#f3c2bd; color:#8a1f17; }
+  .warnbox { background:#fff6e5; border-color:#f1d39a; color:#6b4a07; font-size:14px; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .m { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px; }
+  .m .k { font-size:13px; color:var(--mute); } .m .v { font-size:24px; font-weight:700; letter-spacing:-.01em; }
+  .m .u { font-size:13px; color:var(--mute); font-weight:500; } .m .d { font-size:12px; margin-top:2px; }
+  .row { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:12px 0; border-top:1px solid var(--line); }
+  .row:first-child { border-top:0; }
+  .row .name { font-weight:600; } .row .note { font-size:13px; color:var(--mute); }
+  .pill { font-size:13px; font-weight:600; padding:4px 10px; border-radius:999px; white-space:nowrap; }
+  .pill.good { background:#e5f4ec; color:var(--good); } .pill.warn { background:#fdf1dc; color:#9a6200; }
+  .pill.bad { background:#fbe5e3; color:var(--bad); } .pill.na { background:#eee; color:#666; }
+  .bar { position:relative; height:8px; background:linear-gradient(90deg,var(--good) 0 33%,var(--warn) 33% 66%,var(--bad) 66%); border-radius:4px; margin:8px 0 2px; opacity:.85; }
+  .bar i { position:absolute; top:-4px; width:4px; height:16px; background:var(--ink); border-radius:2px; transform:translateX(-2px); }
+  canvas { width:100%; height:120px; display:block; }
+  .hist .row { font-size:14px; }
+  .small { font-size:13px; color:var(--mute); }
+  #overlay { position:fixed; inset:0; background:#0f1720; color:#fff; display:none; flex-direction:column;
+             align-items:center; justify-content:center; text-align:center; z-index:9; touch-action:none; user-select:none; -webkit-user-select:none; }
+  #overlay .big { font-size:84px; font-weight:700; font-variant-numeric:tabular-nums; letter-spacing:-.03em; }
+  #overlay .lbl { font-size:20px; opacity:.85; margin-top:6px; }
+  #overlay .hint { position:absolute; bottom:calc(env(safe-area-inset-bottom) + 30px); font-size:14px; opacity:.55; padding:0 30px; }
+  #overlay .ring { width:120px; height:120px; border-radius:50%; border:6px solid rgba(255,255,255,.15); position:absolute; bottom:calc(env(safe-area-inset-bottom) + 70px); }
+  #overlay .ring.hold { border-color:#ff6b5e; transition:border-color 2s; }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <!-- ============== BAŞLANGIÇ ============== -->
+  <section id="home">
+    <h1>Adım</h1>
+    <p class="sub">Telefonla 1–2 dakikalık yürüyüş ölçümü: tempo, düzenlilik ve simetri.</p>
+
+    <div class="card">
+      <ol class="steps">
+        <li><b>Sessiz modu kapatın</b> (başlangıç ve bitişte sesli uyarı var).</li>
+        <li>Düz, en az 15–20 m'lik bir koridor ya da yol seçin.</li>
+        <li>"Ölçümü başlat"a basın, telefonu <b>ön pantolon cebinize</b> koyun.</li>
+        <li>Bip sesinden sonra <b>normal hızınızda</b> yürüyün. Dönmeniz gerekirse yavaşça dönün.</li>
+        <li>Üçlü bip duyunca durun, telefonu çıkarın.</li>
+      </ol>
+    </div>
+
+    <label class="f">Süre</label>
+    <div class="seg" id="dur">
+      <button data-s="60" class="on">60 sn</button><button data-s="120">120 sn</button>
+    </div>
+    <label class="f" for="tag">Etiket (isteğe bağlı) – kişi ya da durum</label>
+    <input type="text" id="tag" placeholder="ör. Ali – ilaç sonrası" maxlength="40" autocomplete="off">
+
+    <button class="btn" id="start">Ölçümü başlat</button>
+    <button class="btn ghost" id="demo">Örnek sonuç gör</button>
+    <button class="btn ghost" id="histBtn">Geçmiş ölçümler</button>
+
+    <div id="homeErr" class="card err hidden"></div>
+    <p class="disc">Araştırma prototipidir; tanı aracı değildir. Sonuçlar bir sağlık profesyonelinin değerlendirmesinin yerine geçmez. Ölçüm verileri yalnızca bu cihazda saklanır.</p>
+  </section>
+
+  <!-- ============== SONUÇ ============== -->
+  <section id="result" class="hidden">
+    <h1>Sonuç</h1>
+    <p class="sub" id="resMeta"></p>
+    <div id="resErr" class="card err hidden"></div>
+    <div id="resBody">
+      <div class="grid" id="tiles"></div>
+      <div id="warns"></div>
+      <h2>Değerlendirme</h2>
+      <div class="card" id="rated"></div>
+      <h2>Sinyal</h2>
+      <div class="card"><canvas id="sig" width="1000" height="240"></canvas>
+        <div class="small">Filtrelenmiş ivme sinyali; noktalar algılanan adımlar.</div></div>
+    </div>
+    <button class="btn" id="again">Yeni ölçüm</button>
+    <button class="btn ghost" id="share">Ham veriyi paylaş (CSV)</button>
+    <button class="btn ghost" id="back">Ana sayfa</button>
+    <p class="disc">Referans aralıkları sağlıklı yetişkin literatüründen yaklaşık değerlerdir; yaş, ayakkabı ve zemin sonuçları etkiler. Tanı aracı değildir.</p>
+  </section>
+
+  <!-- ============== GEÇMİŞ ============== -->
+  <section id="history" class="hidden">
+    <h1>Geçmiş</h1>
+    <p class="sub">Bu cihazda kayıtlı ölçümler.</p>
+    <div class="card hist" id="histList"></div>
+    <button class="btn ghost" id="histCsv">Tümünü CSV olarak paylaş</button>
+    <button class="btn ghost" id="histBack">Ana sayfa</button>
+  </section>
+</main>
+
+<div id="overlay">
+  <div class="big" id="ovNum">10</div>
+  <div class="lbl" id="ovLbl">Telefonu cebinize koyun</div>
+  <div class="ring" id="ring"></div>
+  <div class="hint">Ekran kilitli. Durdurmak için ekrana 2 saniye basılı tutun.</div>
+</div>
+
+<script src="gait.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const TEST = new URLSearchParams(location.search).has("test");  // otomatik test için kısa süreler
+const COUNTDOWN = TEST ? 1 : 10;
+let duration = TEST ? 25 : 60, samples = [], last = null, wakeLock = null, audio = null, timer = null, recording = false;
+
+/* ---------- küçük yardımcılar ---------- */
+const store = {
+  get() { try { return JSON.parse(localStorage.getItem("adim.history") || "[]"); } catch { return []; } },
+  set(v) { try { localStorage.setItem("adim.history", JSON.stringify(v.slice(-200))); } catch {} },
+};
+function show(id) { for (const s of ["home", "result", "history"]) $(s).classList.toggle("hidden", s !== id); window.scrollTo(0, 0); }
+function fmt(v, d = 1) { return Number.isFinite(v) ? v.toFixed(d).replace(".", ",") : "–"; }
+function beep(times = 1, freq = 880) {
+  if (!audio) return;
+  for (let i = 0; i < times; i++) {
+    const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i * 0.28;
+    o.frequency.value = freq; o.connect(g); g.connect(audio.destination);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.6, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22); o.start(t); o.stop(t + 0.24);
+  }
+}
+function homeError(msg) { const e = $("homeErr"); e.textContent = msg; e.classList.remove("hidden"); }
+
+/* ---------- süre seçimi ---------- */
+$("dur").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  for (const x of $("dur").children) x.classList.toggle("on", x === b);
+  duration = +b.dataset.s;
+});
+
+/* ---------- sensör ---------- */
+function onMotion(e) {
+  if (!recording) return;
+  const a = e.accelerationIncludingGravity; if (!a || a.x == null) return;
+  samples.push({ t: e.timeStamp / 1000, x: a.x, y: a.y, z: a.z });
+}
+async function askPermission() {
+  if (typeof DeviceMotionEvent === "undefined") throw new Error("Bu tarayıcı hareket sensörünü desteklemiyor. iPhone'da Safari kullanın.");
+  if (typeof DeviceMotionEvent.requestPermission === "function") {        // iOS 13+
+    const r = await DeviceMotionEvent.requestPermission();
+    if (r !== "granted") throw new Error("Hareket sensörü izni verilmedi. Ayarlar › Safari › Hareket ve Yönlendirme Erişimi'ni açıp sayfayı yenileyin.");
+  }
+  if (!window.isSecureContext) throw new Error("Sensör yalnızca https:// adresinde çalışır.");
+}
+async function keepAwake() {
+  try { if ("wakeLock" in navigator) wakeLock = await navigator.wakeLock.request("screen"); } catch { wakeLock = null; }
+}
+
+/* ---------- ölçüm akışı ---------- */
+$("start").addEventListener("click", async () => {
+  $("homeErr").classList.add("hidden");
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    if (audio.state === "suspended") await audio.resume();
+    await askPermission();
+  } catch (e) { homeError(e.message); return; }
+  await keepAwake();
+  samples = []; recording = false;
+  window.addEventListener("devicemotion", onMotion);
+  $("overlay").style.display = "flex";
+  let left = COUNTDOWN;
+  $("ovNum").textContent = left; $("ovLbl").textContent = "Telefonu cebinize koyun";
+  beep(1, 660);
+  timer = setInterval(() => {
+    left--;
+    if (left > 0) { $("ovNum").textContent = left; return; }
+    clearInterval(timer); startRecording();
+  }, 1000);
+});
+
+function startRecording() {
+  recording = true; samples = [];
+  const t0 = performance.now();
+  beep(1, 990);
+  $("ovLbl").textContent = "Yürüyün";
+  timer = setInterval(() => {
+    const el = (performance.now() - t0) / 1000, rem = Math.max(0, Math.ceil(duration - el));
+    $("ovNum").textContent = `${Math.floor(rem / 60)}:${String(rem % 60).padStart(2, "0")}`;
+    if (el >= duration) finish(false);
+  }, 250);
+}
+
+function stopAll() {
+  clearInterval(timer); recording = false;
+  window.removeEventListener("devicemotion", onMotion);
+  $("overlay").style.display = "none";
+  if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
+}
+
+function finish(aborted) {
+  const wasRecording = recording;
+  stopAll();
+  beep(3, 990);
+  if (!wasRecording) { show("home"); if (aborted) homeError("Ölçüm başlamadan durduruldu."); return; }
+  if (samples.length < 50) {
+    show("home");
+    homeError("Sensör verisi gelmedi. Safari'de 'Hareket ve Yönlendirme Erişimi' açık mı? Sayfayı yenileyip tekrar deneyin.");
+    return;
+  }
+  render(samples, { tag: $("tag").value.trim(), date: new Date().toISOString(), save: true, aborted });
+}
+
+/* sekme arka plana giderse (ekran kilidi) ölçüm geçersiz olur */
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && (recording || timer)) {
+    stopAll(); show("home");
+    homeError("Ekran kilitlendi ya da uygulamadan çıkıldı; iPhone bu durumda sensörü durdurur. Ayarlar › Ekran ve Parlaklık › Otomatik Kilit'i en az 2 dk yapıp tekrar deneyin.");
+  }
+});
+
+/* basılı tutarak durdurma (cepte yanlış dokunmaya karşı) */
+(() => {
+  let h = null; const ring = $("ring");
+  const down = e => { e.preventDefault(); ring.classList.add("hold"); h = setTimeout(() => finish(true), 2000); };
+  const up = e => { e.preventDefault(); ring.classList.remove("hold"); clearTimeout(h); };
+  for (const [ev, fn] of [["touchstart", down], ["mousedown", down], ["touchend", up], ["touchcancel", up], ["mouseup", up], ["mouseleave", up]])
+    $("overlay").addEventListener(ev, fn, { passive: false });
+})();
+
+/* ---------- sonuç ---------- */
+const LABEL = { good: "Normal aralıkta", warn: "Sınırda", bad: "Yüksek", na: "Hesaplanamadı" };
+
+function render(raw, meta) {
+  last = { raw, meta };
+  show("result");
+  const r = Gait.analyze(raw);
+  const d = new Date(meta.date);
+  $("resMeta").textContent = `${d.toLocaleString("tr-TR", { dateStyle: "medium", timeStyle: "short" })}${meta.tag ? " · " + meta.tag : ""}${meta.demo ? " · örnek veri" : ""}`;
+  $("resErr").classList.toggle("hidden", r.ok);
+  $("resBody").classList.toggle("hidden", !r.ok);
+  if (!r.ok) { $("resErr").textContent = r.error; return; }
+
+  const prev = store.get().filter(h => !meta.tag || h.tag === meta.tag).slice(-1)[0];
+  const delta = (k, d = 1, invert = false) => {
+    if (!prev || !Number.isFinite(prev[k])) return "";
+    const diff = r[k] - prev[k]; if (Math.abs(diff) < 10 ** -d) return `<div class="d small">öncekiyle aynı</div>`;
+    const better = invert ? diff < 0 : diff > 0;
+    return `<div class="d" style="color:var(--${better ? "good" : "bad"})">${diff > 0 ? "▲" : "▼"} ${fmt(Math.abs(diff), d)} önceki ölçüme göre</div>`;
+  };
+  $("tiles").innerHTML = [
+    ["Adım", r.step_count, 0, "", ""],
+    ["Tempo", r.cadence_spm, 0, "adım/dk", delta("cadence_spm", 0)],
+    ["Stride süresi", r.stride_time_s, 2, "s", ""],
+    ["Düzenlilik", r.stride_regularity, 2, "0–1", delta("stride_regularity", 2)],
+  ].map(([k, v, dd, u, de]) => `<div class="m"><div class="k">${k}</div><div class="v">${fmt(v, dd)} <span class="u">${u}</span></div>${de}</div>`).join("");
+
+  $("warns").innerHTML = r.warnings.map(w => `<div class="card warnbox">⚠ ${w}</div>`).join("");
+
+  const rows = [];
+  for (const key of ["stride_cov_pct", "step_asymmetry_pct", "cadence_spm"]) {
+    const ref = Gait.REFERENCE[key], v = r[key], cls = Gait.rate(key, v);
+    let bar = "";
+    if ("good" in ref) { const pos = Math.min(100, (v / (ref.warn * 1.5)) * 100); bar = `<div class="bar"><i style="left:${pos}%"></i></div>`; }
+    rows.push(`<div class="row"><div style="flex:1"><div class="name">${ref.label}: ${ref.unit === "%" ? "%" + fmt(v, 1) : fmt(v, 0) + " " + ref.unit}</div>${bar}<div class="note">${ref.note}</div>
+      ${key !== "cadence_spm" ? delta(key, 1, true) : ""}</div><span class="pill ${cls}">${LABEL[cls]}</span></div>`);
+  }
+  $("rated").innerHTML = rows.join("");
+  drawSignal(r._debug);
+
+  if (meta.save) {
+    const h = store.get();
+    const { _debug, warnings, ok, ...keep } = r;
+    h.push({ date: meta.date, tag: meta.tag, ...keep });
+    store.set(h); meta.save = false;
+  }
+}
+
+function drawSignal({ t, signal, peaks }) {
+  const c = $("sig"), g = c.getContext("2d"), W = c.width, H = c.height;
+  g.clearRect(0, 0, W, H);
+  const n = Math.min(signal.length, 50 * 15);          // ilk 15 saniye
+  const s = signal.slice(0, n); let mx = 0; for (const v of s) mx = Math.max(mx, Math.abs(v));
+  const X = i => (i / (n - 1)) * W, Y = v => H / 2 - (v / (mx || 1)) * (H / 2 - 10);
+  g.strokeStyle = "#e3e7ec"; g.beginPath(); g.moveTo(0, H / 2); g.lineTo(W, H / 2); g.stroke();
+  g.strokeStyle = "#1f6feb"; g.lineWidth = 2.5; g.beginPath();
+  s.forEach((v, i) => (i ? g.lineTo(X(i), Y(v)) : g.moveTo(X(i), Y(v)))); g.stroke();
+  g.fillStyle = "#c2413b";
+  for (const p of peaks) if (p < n) { g.beginPath(); g.arc(X(p), Y(s[p]), 6, 0, 7); g.fill(); }
+}
+
+/* ---------- paylaşım ---------- */
+async function shareText(name, text) {
+  const file = new File([text], name, { type: "text/csv" });
+  try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name }); return; } } catch (e) { if (e.name === "AbortError") return; }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+$("share").addEventListener("click", () => {
+  if (!last) return;
+  const lines = ["t,x,y,z", ...last.raw.map(p => `${p.t.toFixed(4)},${p.x.toFixed(4)},${p.y.toFixed(4)},${p.z.toFixed(4)}`)];
+  const stamp = last.meta.date.slice(0, 16).replace(/[:T]/g, "-");
+  shareText(`adim-${stamp}${last.meta.tag ? "-" + last.meta.tag.replace(/[^\p{L}\p{N}]+/gu, "_") : ""}.csv`, lines.join("\n"));
+});
+$("histCsv").addEventListener("click", () => {
+  const h = store.get(); if (!h.length) return;
+  const keys = Object.keys(h[h.length - 1]);
+  shareText("adim-gecmis.csv", [keys.join(","), ...h.map(r => keys.map(k => JSON.stringify(r[k] ?? "")).join(","))].join("\n"));
+});
+
+/* ---------- geçmiş ---------- */
+function renderHistory() {
+  const h = store.get().slice().reverse();
+  $("histList").innerHTML = h.length ? h.map(r => `<div class="row"><div><div class="name">${new Date(r.date).toLocaleString("tr-TR", { dateStyle: "short", timeStyle: "short" })}${r.tag ? " · " + r.tag.replace(/[<>&]/g, "") : ""}</div>
+     <div class="note">${fmt(r.cadence_spm, 0)} adım/dk · CoV %${fmt(r.stride_cov_pct)} · asimetri %${fmt(r.step_asymmetry_pct)}</div></div>
+     <span class="pill ${Gait.rate("stride_cov_pct", r.stride_cov_pct)}">${LABEL[Gait.rate("stride_cov_pct", r.stride_cov_pct)]}</span></div>`).join("")
+    : `<div class="small">Henüz ölçüm yok.</div>`;
+  show("history");
+}
+$("histBtn").addEventListener("click", renderHistory);
+$("histBack").addEventListener("click", () => show("home"));
+$("back").addEventListener("click", () => show("home"));
+$("again").addEventListener("click", () => show("home"));
+
+/* ---------- örnek veri (sensörsüz cihazda gösterim için) ---------- */
+function demoSamples(seed = 7) {
+  let s = seed; const r = () => ((s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296);
+  const gs = () => Math.sqrt(-2 * Math.log(r() + 1e-12)) * Math.cos(2 * Math.PI * r());
+  const steps = []; for (let t = 1.5, k = 0; t < 64; k++) { steps.push(t); t += 0.55 * (k % 2 ? 1.03 : 0.97) * (1 + 0.025 * gs()); }
+  const out = [];
+  for (let t = 0; t < 65; t += 1 / 60) {
+    let a = 0; for (const st of steps) { const d = t - st; if (d > -0.1 && d < 0.6) a += 3 * Math.exp(-((d - 0.03) ** 2) / 0.00125) + 1.2 * Math.sin(2 * Math.PI * d / 0.55) * Math.exp(-d / 0.25); }
+    out.push({ t, x: 0.3 * a + 0.4 * gs(), y: 7.85 + 0.8 * a + 0.4 * gs(), z: 5.89 + 0.5 * a + 0.4 * gs() });
+  }
+  return out;
+}
+$("demo").addEventListener("click", () => render(demoSamples(), { tag: "", date: new Date().toISOString(), demo: true, save: false }));
+if (new URLSearchParams(location.search).has("demo")) $("demo").click();
+</script>
+</body>
+</html>
