@@ -2,144 +2,285 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#0f1720">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Adım">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#F3F5F2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141E22" media="(prefers-color-scheme: dark)">
+<meta name="description" content="Telefonla 1 dakikalık yürüyüş ölçümü: tempo, düzenlilik ve simetri. Araştırma prototipi.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="favicon.png">
 <title>Adım – Yürüyüş Ölçümü</title>
 <style>
-  :root { --bg:#f6f7f9; --card:#fff; --ink:#15202b; --mute:#5b6773; --line:#e3e7ec; --acc:#1f6feb;
-          --good:#2e8b57; --warn:#d08b16; --bad:#c2413b; --r:16px; }
+  @font-face { font-family:"Atkinson"; font-weight:400; font-display:swap;
+    src:url(fonts/atkinson-hyperlegible-latin-ext-400-normal.woff2) format("woff2");
+    unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1E00-1E9F,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+  @font-face { font-family:"Atkinson"; font-weight:700; font-display:swap;
+    src:url(fonts/atkinson-hyperlegible-latin-ext-700-normal.woff2) format("woff2");
+    unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1E00-1E9F,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+  @font-face { font-family:"Atkinson"; font-weight:400; font-display:swap;
+    src:url(fonts/atkinson-hyperlegible-latin-400-normal.woff2) format("woff2");
+    unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+25B2,U+25BC,U+FEFF; }
+  @font-face { font-family:"Atkinson"; font-weight:700; font-display:swap;
+    src:url(fonts/atkinson-hyperlegible-latin-700-normal.woff2) format("woff2");
+    unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+25B2,U+25BC,U+FEFF; }
+
+  :root {
+    --paper:#F3F5F2; --surface:#FFFFFF; --ink:#1B2A2F; --mute:#5E6E72; --rule:#D9E0DC;
+    --a:#0E6E64;  --b:#5B7FD6;  --a-soft:#DCEBE7; --warn:#C98A1B; --bad:#B8453B;
+    --good-bg:#DCEBE7; --warn-bg:#F7EBD3; --bad-bg:#F5DEDB;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --paper:#141E22; --surface:#1B282D; --ink:#E7EEEB; --mute:#9AAAA8; --rule:#2C3B40;
+            --a:#3FB3A3; --b:#8EA8EE; --a-soft:#1F3A38; --good-bg:#1F3A38; --warn-bg:#3A3020; --bad-bg:#3D2424; }
+  }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-  html,body { margin:0; background:var(--bg); color:var(--ink);
-    font:16px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif; }
-  main { max-width:520px; margin:0 auto; padding:calc(env(safe-area-inset-top) + 18px) 18px 40px; }
-  h1 { font-size:28px; margin:4px 0 2px; letter-spacing:-.02em; }
-  h2 { font-size:18px; margin:26px 0 10px; }
-  .sub { color:var(--mute); margin:0 0 18px; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:var(--r); padding:16px; margin:12px 0; }
-  .steps { margin:0; padding-left:22px; } .steps li { margin:6px 0; }
-  .seg { display:flex; background:#e9edf1; border-radius:12px; padding:3px; margin:6px 0 14px; }
-  .seg button { flex:1; border:0; background:none; padding:10px; border-radius:9px; font:inherit; color:var(--mute); }
-  .seg button.on { background:#fff; color:var(--ink); font-weight:600; box-shadow:0 1px 3px rgba(0,0,0,.08); }
-  .btn { display:block; width:100%; border:0; border-radius:14px; padding:16px; font:600 17px/1 inherit;
-         background:var(--acc); color:#fff; margin:10px 0; }
-  .btn.ghost { background:#fff; color:var(--ink); border:1px solid var(--line); font-weight:500; }
-  .btn:disabled { opacity:.5; }
-  label.f { display:block; font-size:14px; color:var(--mute); margin:4px 0; }
-  input[type=text] { width:100%; padding:12px; border:1px solid var(--line); border-radius:12px; font:inherit; }
-  .disc { font-size:13px; color:var(--mute); margin-top:18px; }
-  .err { background:#fdecea; border-color:#f3c2bd; color:#8a1f17; }
-  .warnbox { background:#fff6e5; border-color:#f1d39a; color:#6b4a07; font-size:14px; }
-  .grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
-  .m { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px; }
-  .m .k { font-size:13px; color:var(--mute); } .m .v { font-size:24px; font-weight:700; letter-spacing:-.01em; }
-  .m .u { font-size:13px; color:var(--mute); font-weight:500; } .m .d { font-size:12px; margin-top:2px; }
-  .row { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:12px 0; border-top:1px solid var(--line); }
-  .row:first-child { border-top:0; }
-  .row .name { font-weight:600; } .row .note { font-size:13px; color:var(--mute); }
-  .pill { font-size:13px; font-weight:600; padding:4px 10px; border-radius:999px; white-space:nowrap; }
-  .pill.good { background:#e5f4ec; color:var(--good); } .pill.warn { background:#fdf1dc; color:#9a6200; }
-  .pill.bad { background:#fbe5e3; color:var(--bad); } .pill.na { background:#eee; color:#666; }
-  .bar { position:relative; height:8px; background:linear-gradient(90deg,var(--good) 0 33%,var(--warn) 33% 66%,var(--bad) 66%); border-radius:4px; margin:8px 0 2px; opacity:.85; }
-  .bar i { position:absolute; top:-4px; width:4px; height:16px; background:var(--ink); border-radius:2px; transform:translateX(-2px); }
-  canvas { width:100%; height:120px; display:block; }
-  .hist .row { font-size:14px; }
-  .small { font-size:13px; color:var(--mute); }
-  #overlay { position:fixed; inset:0; background:#0f1720; color:#fff; display:none; flex-direction:column;
-             align-items:center; justify-content:center; text-align:center; z-index:9; touch-action:none; user-select:none; -webkit-user-select:none; }
-  #overlay .big { font-size:84px; font-weight:700; font-variant-numeric:tabular-nums; letter-spacing:-.03em; }
-  #overlay .lbl { font-size:20px; opacity:.85; margin-top:6px; }
-  #overlay .hint { position:absolute; bottom:calc(env(safe-area-inset-bottom) + 30px); font-size:14px; opacity:.55; padding:0 30px; }
-  #overlay .ring { width:120px; height:120px; border-radius:50%; border:6px solid rgba(255,255,255,.15); position:absolute; bottom:calc(env(safe-area-inset-bottom) + 70px); }
-  #overlay .ring.hold { border-color:#ff6b5e; transition:border-color 2s; }
+  html, body { margin:0; background:var(--paper); color:var(--ink); }
+  body { font:17px/1.5 "Atkinson", -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing:antialiased; }
+  main { max-width:560px; margin:0 auto; padding:calc(env(safe-area-inset-top) + 20px) 22px calc(env(safe-area-inset-bottom) + 40px); }
   .hidden { display:none !important; }
+  h1, h2, h3 { margin:0; font-weight:700; letter-spacing:-.01em; }
+  p { margin:0; }
+  .mute { color:var(--mute); }
+  .small { font-size:14px; line-height:1.45; }
+
+  .bar { display:flex; align-items:center; justify-content:space-between; min-height:44px; }
+  .brand { display:flex; align-items:center; gap:10px; font-weight:700; font-size:19px; }
+  .brand svg { width:28px; height:28px; border-radius:7px; }
+  .link { background:none; border:0; color:var(--a); font:inherit; font-weight:700; padding:10px 0; min-height:44px; cursor:pointer; }
+
+  /* ritim çiti – uygulamanın imzası */
+  .fence { display:block; width:100%; height:120px; margin:26px 0 6px; overflow:visible; }
+  .fence .l { fill:var(--a); } .fence .r { fill:var(--b); } .fence .base { fill:var(--rule); }
+  @media (prefers-reduced-motion: no-preference) {
+    #heroFence .stp { transform-box:fill-box; transform-origin:bottom; animation:step 2.2s cubic-bezier(.3,.7,.2,1) both; }
+    @keyframes step { 0% { transform:scaleY(0); opacity:0; } 30% { opacity:1; } 100% { transform:scaleY(1); } }
+  }
+
+  .hero h1 { font-size:34px; line-height:1.12; margin-top:6px; max-width:14ch; }
+  .hero p { margin-top:12px; font-size:18px; color:var(--mute); max-width:34ch; }
+
+  ol.how { list-style:none; padding:0; margin:30px 0 8px; counter-reset:s; }
+  ol.how li { counter-increment:s; display:grid; grid-template-columns:34px 1fr; gap:4px 12px; padding:14px 0; border-top:1px solid var(--rule); }
+  ol.how li::before { content:counter(s); width:28px; height:28px; border-radius:50%; background:var(--a-soft); color:var(--a);
+                      font-weight:700; font-size:15px; display:grid; place-items:center; margin-top:1px; }
+
+  fieldset { border:0; padding:0; margin:22px 0 0; min-width:0; }
+  legend, .lab { font-weight:700; font-size:15px; margin-bottom:8px; padding:0; }
+  .seg { display:grid; grid-template-columns:1fr 1fr; border:1.5px solid var(--a); border-radius:12px; overflow:hidden; }
+  .seg input { position:absolute; opacity:0; pointer-events:none; }
+  .seg label { text-align:center; padding:12px 8px; min-height:48px; font-weight:700; color:var(--a); cursor:pointer; }
+  .seg input:checked + label { background:var(--a); color:var(--paper); }
+  .seg input:focus-visible + label { outline:3px solid var(--b); outline-offset:-3px; }
+  input[type=text] { width:100%; padding:13px 14px; min-height:50px; border:1.5px solid var(--rule); border-radius:12px; background:var(--surface);
+                     color:var(--ink); font:inherit; }
+  input[type=text]:focus { outline:none; border-color:var(--a); }
+
+  .btn { display:block; width:100%; min-height:56px; border:0; border-radius:14px; background:var(--a); color:#fff; font:700 18px/1 "Atkinson", sans-serif;
+         margin-top:24px; cursor:pointer; }
+  .btn:active { filter:brightness(.92); }
+  .btn.alt { background:transparent; color:var(--a); border:1.5px solid var(--a); margin-top:12px; }
+  .btn:focus-visible, .link:focus-visible { outline:3px solid var(--b); outline-offset:3px; }
+  .row-actions { display:flex; gap:18px; justify-content:center; margin-top:14px; }
+
+  .notice { margin-top:18px; padding:14px 16px; border-radius:12px; font-size:15px; }
+  .notice.err { background:var(--bad-bg); color:var(--ink); border-left:4px solid var(--bad); }
+  .notice.warn { background:var(--warn-bg); color:var(--ink); border-left:4px solid var(--warn); }
+  .foot { margin-top:34px; padding-top:16px; border-top:1px solid var(--rule); font-size:13.5px; color:var(--mute); }
+
+  .res-head { margin-top:18px; }
+  .res-head h1 { font-size:28px; }
+  .res-head p { margin-top:4px; }
+  .legend { display:flex; flex-wrap:wrap; gap:4px 16px; font-size:13.5px; color:var(--mute); margin-top:2px; }
+  .legend i { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:6px; vertical-align:-1px; }
+  .verdict { font-size:19px; margin-top:14px; max-width:36ch; }
+
+  .big { display:grid; grid-template-columns:repeat(3, 1fr); margin-top:24px; border-top:1px solid var(--rule); border-bottom:1px solid var(--rule); }
+  .big > div { padding:14px 0; }
+  .big > div + div { padding-left:14px; border-left:1px solid var(--rule); }
+  .big .n { font-size:32px; font-weight:700; line-height:1.1; font-variant-numeric:tabular-nums; }
+  .big .u { font-size:14px; color:var(--mute); }
+
+  h2 { font-size:20px; margin-top:34px; }
+  .metric { padding:16px 0; border-bottom:1px solid var(--rule); }
+  .metric .top { display:flex; justify-content:space-between; align-items:baseline; gap:12px; }
+  .metric .name { font-weight:700; }
+  .metric .val { font-size:24px; font-weight:700; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .metric .why { font-size:14.5px; color:var(--mute); margin-top:6px; }
+  .metric .chg { font-size:14px; margin-top:4px; }
+  .scale { position:relative; height:10px; margin:12px 0 4px; display:grid; grid-template-columns:1fr 1fr 2fr; gap:3px; }
+  .scale span { border-radius:5px; } .scale span:nth-child(1){background:var(--good-bg)} .scale span:nth-child(2){background:var(--warn-bg)} .scale span:nth-child(3){background:var(--bad-bg)}
+  .scale i { position:absolute; top:-5px; width:6px; height:20px; border-radius:3px; background:var(--ink); transform:translateX(-3px); outline:2px solid var(--paper); }
+  .scale-l { position:relative; height:18px; font-size:12.5px; color:var(--mute); }
+  .scale-l span { position:absolute; transform:translateX(-50%); } .scale-l span:first-child { transform:none; } .scale-l span:last-child { transform:translateX(-100%); }
+  .dates { display:flex; justify-content:space-between; font-size:12.5px; color:var(--mute); }
+  .tag { display:inline-block; white-space:nowrap; font-size:13.5px; font-weight:700; padding:3px 10px; border-radius:999px; margin-left:8px; vertical-align:2px; }
+  .tag.good { background:var(--good-bg); color:var(--a); } .tag.warn { background:var(--warn-bg); color:#8A5B07; } .tag.bad { background:var(--bad-bg); color:var(--bad); }
+  @media (prefers-color-scheme: dark) { .tag.warn { color:#E8B657; } }
+  .up { color:var(--a); } .down { color:var(--bad); }
+  details { margin-top:22px; } summary { cursor:pointer; font-weight:700; color:var(--a); min-height:44px; display:flex; align-items:center; }
+  canvas { width:100%; height:110px; display:block; margin-top:8px; }
+
+  .spark { width:100%; height:90px; display:block; margin:10px 0 2px; }
+  .hrow { display:flex; justify-content:space-between; gap:12px; padding:14px 0; border-bottom:1px solid var(--rule); }
+  .hrow .d { font-weight:700; } .hrow .s { font-size:14.5px; color:var(--mute); }
+  .empty { padding:28px 0; color:var(--mute); }
+
+  /* kayıt ekranı */
+  #overlay { position:fixed; inset:0; background:#141E22; color:#E7EEEB; display:none; flex-direction:column; align-items:center; justify-content:center;
+             text-align:center; z-index:9; touch-action:none; user-select:none; -webkit-user-select:none; padding:24px; }
+  #overlay .dial { position:relative; width:min(78vw, 320px); aspect-ratio:1; }
+  #overlay .dial svg { width:100%; height:100%; transform:rotate(-90deg); }
+  #overlay .tick { stroke:#2C3B40; stroke-width:4; stroke-linecap:round; }
+  #overlay .tick.on { stroke:#3FB3A3; }
+  #overlay .inner { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+  #overlay .num { font-size:72px; font-weight:700; font-variant-numeric:tabular-nums; letter-spacing:-.02em; line-height:1; }
+  #overlay .lbl { font-size:20px; margin-top:10px; color:#9AAAA8; }
+  #overlay .hint { position:absolute; bottom:calc(env(safe-area-inset-bottom) + 28px); left:24px; right:24px; font-size:15px; color:#9AAAA8; }
+  #overlay .hold { position:absolute; bottom:calc(env(safe-area-inset-bottom) + 80px); width:64px; height:64px; border-radius:50%; border:3px solid #2C3B40; }
+  #overlay .hold.on { border-color:#E07A6F; transition:border-color 2s linear; }
+
+  /* PDF rapor */
+  .print-only { display:none; }
+  @media print {
+    @page { margin:16mm; }
+    :root { --paper:#fff; --ink:#111; --mute:#555; --rule:#ccc; --a:#0E6E64; --b:#5B7FD6; }
+    body { font-size:12pt; background:#fff; } main { max-width:none; padding:0; }
+    .bar, .btn, .row-actions, #home, #history, summary { display:none !important; }
+    .print-only { display:block; margin-bottom:6mm; }
+    .metric, .big, .fence { break-inside:avoid; }
+    body { font-size:11pt; } .fence { height:80px; margin:10px 0 4px; } h2 { margin-top:16px; } .metric { padding:8px 0; }
+    .foot { margin-top:12px; padding-top:8px; } canvas { height:80px; } details:not([open]) { display:none; }
+  }
 </style>
 </head>
 <body>
 <main>
-  <!-- ============== BAŞLANGIÇ ============== -->
+  <div class="bar">
+    <div class="brand">
+      <svg viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" fill="#0E6E64"/><rect x="5" y="9" width="3" height="11" rx="1.5" fill="#F3F5F2"/><rect x="10.5" y="7" width="3" height="13" rx="1.5" fill="#B9CBF2"/><rect x="16" y="9.5" width="3" height="10.5" rx="1.5" fill="#F3F5F2"/><rect x="21.5" y="6.5" width="3" height="13.5" rx="1.5" fill="#B9CBF2"/></svg>
+      Adım
+    </div>
+    <button class="link" id="navBtn">Geçmiş</button>
+  </div>
+
+  <!-- ================= BAŞLANGIÇ ================= -->
   <section id="home">
-    <h1>Adım</h1>
-    <p class="sub">Telefonla 1–2 dakikalık yürüyüş ölçümü: tempo, düzenlilik ve simetri.</p>
-
-    <div class="card">
-      <ol class="steps">
-        <li><b>Sessiz modu kapatın</b> (başlangıç ve bitişte sesli uyarı var).</li>
-        <li>Düz, en az 15–20 m'lik bir koridor ya da yol seçin.</li>
-        <li>"Ölçümü başlat"a basın, telefonu <b>ön pantolon cebinize</b> koyun.</li>
-        <li>Bip sesinden sonra <b>normal hızınızda</b> yürüyün. Dönmeniz gerekirse yavaşça dönün.</li>
-        <li>Üçlü bip duyunca durun, telefonu çıkarın.</li>
-      </ol>
+    <div class="hero">
+      <svg class="fence" id="heroFence" viewBox="0 0 520 120" preserveAspectRatio="none" aria-hidden="true"></svg>
+      <h1>Yürüyüşünüzü bir dakikada ölçün.</h1>
+      <p>Telefon cebinizde, siz yürürken her adımı kaydeder: tempo, düzenlilik ve sol-sağ dengesi.</p>
     </div>
 
-    <label class="f">Süre</label>
-    <div class="seg" id="dur">
-      <button data-s="60" class="on">60 sn</button><button data-s="120">120 sn</button>
-    </div>
-    <label class="f" for="tag">Etiket (isteğe bağlı) – kişi ya da durum</label>
-    <input type="text" id="tag" placeholder="ör. Ali – ilaç sonrası" maxlength="40" autocomplete="off">
+    <ol class="how">
+      <li><span><b>Sessiz modu kapatın.</b> <span class="mute">Başlangıç ve bitişi sesle duyuracağız.</span></span></li>
+      <li><span><b>Düz bir koridor seçin.</b> <span class="mute">En az 15–20 metre; dönüşlerde yavaşlayın.</span></span></li>
+      <li><span><b>Telefonu ön cebinize koyun.</b> <span class="mute">Başlattıktan sonra 10 saniyeniz var.</span></span></li>
+      <li><span><b>Bipten sonra normal hızınızda yürüyün.</b> <span class="mute">Üç kısa bip duyunca durun.</span></span></li>
+    </ol>
+
+    <fieldset>
+      <legend>Ölçüm süresi</legend>
+      <div class="seg" role="radiogroup">
+        <input type="radio" name="dur" id="d60" value="60" checked><label for="d60">60 saniye</label>
+        <input type="radio" name="dur" id="d120" value="120"><label for="d120">120 saniye</label>
+      </div>
+    </fieldset>
+    <fieldset>
+      <label class="lab" for="tag" style="display:block">Kimin için? <span class="mute" style="font-weight:400">(isteğe bağlı)</span></label>
+      <input type="text" id="tag" placeholder="Ör. Ayşe Hanım, ilaç sonrası" maxlength="40" autocomplete="off" enterkeyhint="done">
+      <p class="small mute" style="margin-top:6px">Aynı adı kullanırsanız ölçümler birbiriyle karşılaştırılır.</p>
+    </fieldset>
 
     <button class="btn" id="start">Ölçümü başlat</button>
-    <button class="btn ghost" id="demo">Örnek sonuç gör</button>
-    <button class="btn ghost" id="histBtn">Geçmiş ölçümler</button>
+    <div id="homeErr" class="notice err hidden" role="alert"></div>
+    <div class="row-actions"><button class="link" id="demo">Örnek sonucu göster</button></div>
 
-    <div id="homeErr" class="card err hidden"></div>
-    <p class="disc">Araştırma prototipidir; tanı aracı değildir. Sonuçlar bir sağlık profesyonelinin değerlendirmesinin yerine geçmez. Ölçüm verileri yalnızca bu cihazda saklanır.</p>
+    <p class="foot">Araştırma prototipidir; tanı aracı değildir ve bir sağlık profesyonelinin değerlendirmesinin yerine geçmez. Ölçümler yalnızca bu cihazda saklanır, hiçbir sunucuya gönderilmez.</p>
   </section>
 
-  <!-- ============== SONUÇ ============== -->
+  <!-- ================= SONUÇ ================= -->
   <section id="result" class="hidden">
-    <h1>Sonuç</h1>
-    <p class="sub" id="resMeta"></p>
-    <div id="resErr" class="card err hidden"></div>
-    <div id="resBody">
-      <div class="grid" id="tiles"></div>
-      <div id="warns"></div>
-      <h2>Değerlendirme</h2>
-      <div class="card" id="rated"></div>
-      <h2>Sinyal</h2>
-      <div class="card"><canvas id="sig" width="1000" height="240"></canvas>
-        <div class="small">Filtrelenmiş ivme sinyali; noktalar algılanan adımlar.</div></div>
+    <div class="print-only"><h1>Yürüyüş ölçüm raporu</h1><p class="mute">Adım, telefonla yürüyüş ölçümü (araştırma prototipi)</p></div>
+    <div class="res-head">
+      <h1 id="resTitle">Ölçüm sonucu</h1>
+      <p class="mute" id="resMeta"></p>
     </div>
+    <div id="resErr" class="notice err hidden" role="alert"></div>
+
+    <div id="resBody">
+      <svg class="fence" id="resFence" viewBox="0 0 520 120" preserveAspectRatio="none" role="img" aria-label="Adım ritmi: her çizgi bir adım"></svg>
+      <div class="legend"><span><i style="background:var(--a)"></i>tek adımlar</span><span><i style="background:var(--b)"></i>çift adımlar</span><span>çizgi boyu adım süresini gösterir</span></div>
+      <p class="verdict" id="verdict"></p>
+
+      <div class="big" id="big"></div>
+      <div id="warns"></div>
+
+      <h2>Değerlendirme</h2>
+      <div id="metrics"></div>
+
+      <details>
+        <summary>Ham sinyali göster</summary>
+        <canvas id="sig" width="1000" height="220"></canvas>
+        <p class="small mute">Filtrelenmiş ivme sinyalinin ilk 15 saniyesi. Noktalar algılanan adımlar.</p>
+      </details>
+    </div>
+
     <button class="btn" id="again">Yeni ölçüm</button>
-    <button class="btn ghost" id="share">Ham veriyi paylaş (CSV)</button>
-    <button class="btn ghost" id="back">Ana sayfa</button>
-    <p class="disc">Referans aralıkları sağlıklı yetişkin literatüründen yaklaşık değerlerdir; yaş, ayakkabı ve zemin sonuçları etkiler. Tanı aracı değildir.</p>
+    <button class="btn alt" id="report">Rapor olarak kaydet (PDF)</button>
+    <div class="row-actions"><button class="link" id="share">Ham veriyi paylaş</button></div>
+    <p class="foot">Referans aralıkları sağlıklı yetişkinler için yaklaşık literatür değerleridir; yaş, ayakkabı ve zemin sonuçları etkiler. Araştırma prototipidir, tanı aracı değildir.</p>
   </section>
 
-  <!-- ============== GEÇMİŞ ============== -->
+  <!-- ================= GEÇMİŞ ================= -->
   <section id="history" class="hidden">
-    <h1>Geçmiş</h1>
-    <p class="sub">Bu cihazda kayıtlı ölçümler.</p>
-    <div class="card hist" id="histList"></div>
-    <button class="btn ghost" id="histCsv">Tümünü CSV olarak paylaş</button>
-    <button class="btn ghost" id="histBack">Ana sayfa</button>
+    <div class="res-head"><h1>Geçmiş</h1><p class="mute" id="histSub"></p></div>
+    <div id="trend"></div>
+    <div id="histList"></div>
+    <button class="btn alt" id="histCsv">Tümünü tablo olarak paylaş</button>
   </section>
 </main>
 
-<div id="overlay">
-  <div class="big" id="ovNum">10</div>
-  <div class="lbl" id="ovLbl">Telefonu cebinize koyun</div>
-  <div class="ring" id="ring"></div>
-  <div class="hint">Ekran kilitli. Durdurmak için ekrana 2 saniye basılı tutun.</div>
+<div id="overlay" aria-live="polite">
+  <div class="dial">
+    <svg viewBox="0 0 200 200" id="ticks" aria-hidden="true"></svg>
+    <div class="inner"><div class="num" id="ovNum">10</div><div class="lbl" id="ovLbl">Telefonu cebinize koyun</div></div>
+  </div>
+  <div class="hold" id="hold"></div>
+  <div class="hint">Ekran cepte kilitli. Durdurmak için ekrana iki saniye basılı tutun.</div>
 </div>
 
 <script src="gait.js"></script>
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
-const TEST = new URLSearchParams(location.search).has("test");  // otomatik test için kısa süreler
+const Q = new URLSearchParams(location.search);
+const TEST = Q.has("test");
 const COUNTDOWN = TEST ? 1 : 10;
-let duration = TEST ? 25 : 60, samples = [], last = null, wakeLock = null, audio = null, timer = null, recording = false;
+const NS = "http://www.w3.org/2000/svg";
+let duration = TEST ? 25 : 60, samples = [], last = null, wakeLock = null, audio = null, timer = null, recording = false, view = "home";
 
-/* ---------- küçük yardımcılar ---------- */
+/* ---------------- yardımcılar ---------------- */
 const store = {
   get() { try { return JSON.parse(localStorage.getItem("adim.history") || "[]"); } catch { return []; } },
-  set(v) { try { localStorage.setItem("adim.history", JSON.stringify(v.slice(-200))); } catch {} },
+  set(v) { try { localStorage.setItem("adim.history", JSON.stringify(v.slice(-300))); } catch {} },
 };
-function show(id) { for (const s of ["home", "result", "history"]) $(s).classList.toggle("hidden", s !== id); window.scrollTo(0, 0); }
-function fmt(v, d = 1) { return Number.isFinite(v) ? v.toFixed(d).replace(".", ",") : "–"; }
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmt = (v, d = 1) => Number.isFinite(v) ? v.toLocaleString("tr-TR", { minimumFractionDigits: d, maximumFractionDigits: d }) : "–";
+const pct = (v, d = 1) => "%" + fmt(v, d);
+const dateTxt = iso => new Date(iso).toLocaleString("tr-TR", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" });
+
+function show(id) {
+  view = id;
+  for (const s of ["home", "result", "history"]) $(s).classList.toggle("hidden", s !== id);
+  $("navBtn").textContent = id === "home" ? "Geçmiş" : "Ana sayfa";
+  window.scrollTo(0, 0);
+}
+$("navBtn").addEventListener("click", () => view === "home" ? renderHistory() : show("home"));
+
 function beep(times = 1, freq = 880) {
   if (!audio) return;
   for (let i = 0; i < times; i++) {
@@ -151,32 +292,63 @@ function beep(times = 1, freq = 880) {
 }
 function homeError(msg) { const e = $("homeErr"); e.textContent = msg; e.classList.remove("hidden"); }
 
-/* ---------- süre seçimi ---------- */
-$("dur").addEventListener("click", e => {
-  const b = e.target.closest("button"); if (!b) return;
-  for (const x of $("dur").children) x.classList.toggle("on", x === b);
-  duration = +b.dataset.s;
-});
+/* ---------------- ritim çiti ---------------- */
+function drawFence(svg, intervals, { animate = false } = {}) {
+  svg.textContent = "";
+  const W = 520, H = 120, base = H - 8, n = intervals.length;
+  if (!n) return;
+  const m = intervals.reduce((a, b) => a + b, 0) / n;
+  const gap = W / n, bw = Math.max(2, Math.min(9, gap * 0.55));
+  const rect = (x, y, w, h, cls) => {
+    const r = document.createElementNS(NS, "rect");
+    for (const [k, v] of Object.entries({ x, y, width: w, height: h, rx: Math.min(w / 2, 4), class: cls })) r.setAttribute(k, v);
+    svg.appendChild(r); return r;
+  };
+  rect(0, base + 4, W, 3, "base");
+  intervals.forEach((s, i) => {
+    // ortalama adım çitin ~%60'ı; ±%25 sapma tüm yüksekliği kullanır → düzensizlik gözle görülür
+    const rel = Math.max(-1, Math.min(1, (s - m) / (0.25 * m)));
+    const h = (0.6 + 0.38 * rel) * (base - 4);
+    const r = rect(gap * i + (gap - bw) / 2, base - h, bw, h, (i % 2 ? "r" : "l") + (animate ? " stp" : ""));
+    if (animate) r.style.animationDelay = (i * 0.045).toFixed(3) + "s";
+  });
+}
+(function heroFence() {
+  let s = 3; const rnd = () => ((s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296);
+  drawFence($("heroFence"), Array.from({ length: 34 }, (_, i) => 0.55 * (i % 2 ? 1.02 : 0.98) * (1 + 0.07 * (rnd() - 0.5))), { animate: true });
+})();
 
-/* ---------- sensör ---------- */
+/* ---------------- süre ---------------- */
+document.querySelectorAll("input[name=dur]").forEach(r => r.addEventListener("change", () => { if (!TEST) duration = +r.value; }));
+
+/* ---------------- sensör ---------------- */
 function onMotion(e) {
   if (!recording) return;
   const a = e.accelerationIncludingGravity; if (!a || a.x == null) return;
   samples.push({ t: e.timeStamp / 1000, x: a.x, y: a.y, z: a.z });
 }
 async function askPermission() {
-  if (typeof DeviceMotionEvent === "undefined") throw new Error("Bu tarayıcı hareket sensörünü desteklemiyor. iPhone'da Safari kullanın.");
-  if (typeof DeviceMotionEvent.requestPermission === "function") {        // iOS 13+
+  if (typeof DeviceMotionEvent === "undefined") throw new Error("Bu tarayıcı hareket sensörünü desteklemiyor. iPhone'da Safari ile açın.");
+  if (typeof DeviceMotionEvent.requestPermission === "function") {
     const r = await DeviceMotionEvent.requestPermission();
-    if (r !== "granted") throw new Error("Hareket sensörü izni verilmedi. Ayarlar › Safari › Hareket ve Yönlendirme Erişimi'ni açıp sayfayı yenileyin.");
+    if (r !== "granted") throw new Error("Hareket sensörü izni verilmedi. Ayarlar › Safari › Hareket ve Yönlendirme Erişimi'ni açın, sonra sayfayı yenileyin.");
   }
   if (!window.isSecureContext) throw new Error("Sensör yalnızca https:// adresinde çalışır.");
 }
-async function keepAwake() {
-  try { if ("wakeLock" in navigator) wakeLock = await navigator.wakeLock.request("screen"); } catch { wakeLock = null; }
-}
+async function keepAwake() { try { if ("wakeLock" in navigator) wakeLock = await navigator.wakeLock.request("screen"); } catch { wakeLock = null; } }
 
-/* ---------- ölçüm akışı ---------- */
+(function buildDial() {
+  const g = $("ticks");
+  for (let i = 0; i < 60; i++) {
+    const a = (i / 60) * 2 * Math.PI, l = document.createElementNS(NS, "line"), r1 = 86, r2 = i % 5 ? 94 : 98;
+    l.setAttribute("x1", 100 + r1 * Math.cos(a)); l.setAttribute("y1", 100 + r1 * Math.sin(a));
+    l.setAttribute("x2", 100 + r2 * Math.cos(a)); l.setAttribute("y2", 100 + r2 * Math.sin(a));
+    l.setAttribute("class", "tick"); g.appendChild(l);
+  }
+})();
+function setDial(frac) { const t = $("ticks").children, k = Math.round(frac * t.length); for (let i = 0; i < t.length; i++) t[i].classList.toggle("on", i < k); }
+
+/* ---------------- ölçüm akışı ---------------- */
 $("start").addEventListener("click", async () => {
   $("homeErr").classList.add("hidden");
   try {
@@ -187,7 +359,7 @@ $("start").addEventListener("click", async () => {
   await keepAwake();
   samples = []; recording = false;
   window.addEventListener("devicemotion", onMotion);
-  $("overlay").style.display = "flex";
+  $("overlay").style.display = "flex"; setDial(0);
   let left = COUNTDOWN;
   $("ovNum").textContent = left; $("ovLbl").textContent = "Telefonu cebinize koyun";
   beep(1, 660);
@@ -197,7 +369,6 @@ $("start").addEventListener("click", async () => {
     clearInterval(timer); startRecording();
   }, 1000);
 });
-
 function startRecording() {
   recording = true; samples = [];
   const t0 = performance.now();
@@ -206,142 +377,161 @@ function startRecording() {
   timer = setInterval(() => {
     const el = (performance.now() - t0) / 1000, rem = Math.max(0, Math.ceil(duration - el));
     $("ovNum").textContent = `${Math.floor(rem / 60)}:${String(rem % 60).padStart(2, "0")}`;
+    setDial(Math.min(1, el / duration));
     if (el >= duration) finish(false);
   }, 250);
 }
-
 function stopAll() {
-  clearInterval(timer); recording = false;
+  clearInterval(timer); timer = null; recording = false;
   window.removeEventListener("devicemotion", onMotion);
   $("overlay").style.display = "none";
   if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
 }
-
 function finish(aborted) {
-  const wasRecording = recording;
-  stopAll();
-  beep(3, 990);
-  if (!wasRecording) { show("home"); if (aborted) homeError("Ölçüm başlamadan durduruldu."); return; }
-  if (samples.length < 50) {
-    show("home");
-    homeError("Sensör verisi gelmedi. Safari'de 'Hareket ve Yönlendirme Erişimi' açık mı? Sayfayı yenileyip tekrar deneyin.");
-    return;
-  }
-  render(samples, { tag: $("tag").value.trim(), date: new Date().toISOString(), save: true, aborted });
+  const was = recording; stopAll(); beep(3, 990);
+  if (!was) { show("home"); if (aborted) homeError("Ölçüm başlamadan durduruldu."); return; }
+  if (samples.length < 50) { show("home"); homeError("Sensörden veri gelmedi. Safari'de Hareket ve Yönlendirme Erişimi'nin açık olduğunu kontrol edip sayfayı yenileyin."); return; }
+  render(samples, { tag: $("tag").value.trim(), date: new Date().toISOString(), save: true });
 }
-
-/* sekme arka plana giderse (ekran kilidi) ölçüm geçersiz olur */
 document.addEventListener("visibilitychange", () => {
   if (document.hidden && (recording || timer)) {
     stopAll(); show("home");
-    homeError("Ekran kilitlendi ya da uygulamadan çıkıldı; iPhone bu durumda sensörü durdurur. Ayarlar › Ekran ve Parlaklık › Otomatik Kilit'i en az 2 dk yapıp tekrar deneyin.");
+    homeError("Ekran kilitlendiği için ölçüm durdu; iPhone kilitliyken sensörü kapatır. Ayarlar › Ekran ve Parlaklık › Otomatik Kilit'i en az 2 dakika yapıp tekrar başlatın.");
   }
 });
-
-/* basılı tutarak durdurma (cepte yanlış dokunmaya karşı) */
 (() => {
-  let h = null; const ring = $("ring");
-  const down = e => { e.preventDefault(); ring.classList.add("hold"); h = setTimeout(() => finish(true), 2000); };
-  const up = e => { e.preventDefault(); ring.classList.remove("hold"); clearTimeout(h); };
+  let h = null; const ring = $("hold");
+  const down = e => { e.preventDefault(); ring.classList.add("on"); h = setTimeout(() => finish(true), 2000); };
+  const up = e => { e.preventDefault(); ring.classList.remove("on"); clearTimeout(h); };
   for (const [ev, fn] of [["touchstart", down], ["mousedown", down], ["touchend", up], ["touchcancel", up], ["mouseup", up], ["mouseleave", up]])
     $("overlay").addEventListener(ev, fn, { passive: false });
 })();
 
-/* ---------- sonuç ---------- */
-const LABEL = { good: "Normal aralıkta", warn: "Sınırda", bad: "Yüksek", na: "Hesaplanamadı" };
-
+/* ---------------- sonuç ---------------- */
+const STATUS = { good: "normal aralıkta", warn: "sınırda", bad: "yüksek", na: "hesaplanamadı" };
+const METRICS = [
+  { key: "stride_cov_pct", name: "Adım düzensizliği", fmt: v => pct(v),
+    why: "Adım çiftlerinin süresi birbirinden ne kadar farklı (değişkenlik katsayısı). Sağlıklı yetişkinlerde genellikle %1–3." },
+  { key: "step_asymmetry_pct", name: "Sol-sağ dengesizliği", fmt: v => pct(v),
+    why: "Tek ve çift adımların ortalama süre farkı. Sağlıklı yürüyüşte genellikle %4'ün altında." },
+  { key: "cadence_spm", name: "Tempo", fmt: v => fmt(v, 0) + " adım/dk",
+    why: "Dakikadaki adım sayısı. Rahat yürüyüşte yetişkinlerde yaklaşık 95–130 adım/dk." },
+];
+function verdictText(r) {
+  const rc = Gait.rate("stride_cov_pct", r.stride_cov_pct), ra = Gait.rate("step_asymmetry_pct", r.step_asymmetry_pct);
+  if (rc === "good" && ra === "good") return "Adımlar düzenli ve iki taraf dengeli görünüyor.";
+  const parts = [];
+  if (rc !== "good") parts.push(rc === "bad" ? "adım süreleri belirgin biçimde değişken" : "adım süreleri biraz değişken");
+  if (ra !== "good") parts.push(ra === "bad" ? "iki taraf arasında belirgin fark var" : "iki taraf arasında hafif fark var");
+  const s = parts.join(", ");
+  return s.charAt(0).toLocaleUpperCase("tr-TR") + s.slice(1) + ". Bir ölçüm daha yaparak doğrulayın.";
+}
 function render(raw, meta) {
   last = { raw, meta };
   show("result");
   const r = Gait.analyze(raw);
-  const d = new Date(meta.date);
-  $("resMeta").textContent = `${d.toLocaleString("tr-TR", { dateStyle: "medium", timeStyle: "short" })}${meta.tag ? " · " + meta.tag : ""}${meta.demo ? " · örnek veri" : ""}`;
-  $("resErr").classList.toggle("hidden", r.ok);
-  $("resBody").classList.toggle("hidden", !r.ok);
+  $("resTitle").textContent = meta.tag || "Ölçüm sonucu";
+  $("resMeta").textContent = dateTxt(meta.date) + (meta.demo ? ", örnek veri" : "") + (r.ok ? `, ${fmt(r.analyzed_s, 0)} saniye yürüyüş analiz edildi` : "");
+  $("resErr").classList.toggle("hidden", r.ok); $("resBody").classList.toggle("hidden", !r.ok); $("report").classList.toggle("hidden", !r.ok);
   if (!r.ok) { $("resErr").textContent = r.error; return; }
 
-  const prev = store.get().filter(h => !meta.tag || h.tag === meta.tag).slice(-1)[0];
-  const delta = (k, d = 1, invert = false) => {
-    if (!prev || !Number.isFinite(prev[k])) return "";
-    const diff = r[k] - prev[k]; if (Math.abs(diff) < 10 ** -d) return `<div class="d small">öncekiyle aynı</div>`;
-    const better = invert ? diff < 0 : diff > 0;
-    return `<div class="d" style="color:var(--${better ? "good" : "bad"})">${diff > 0 ? "▲" : "▼"} ${fmt(Math.abs(diff), d)} önceki ölçüme göre</div>`;
-  };
-  $("tiles").innerHTML = [
-    ["Adım", r.step_count, 0, "", ""],
-    ["Tempo", r.cadence_spm, 0, "adım/dk", delta("cadence_spm", 0)],
-    ["Stride süresi", r.stride_time_s, 2, "s", ""],
-    ["Düzenlilik", r.stride_regularity, 2, "0–1", delta("stride_regularity", 2)],
-  ].map(([k, v, dd, u, de]) => `<div class="m"><div class="k">${k}</div><div class="v">${fmt(v, dd)} <span class="u">${u}</span></div>${de}</div>`).join("");
+  const iv = []; for (let i = 1; i < r.step_times.length; i++) { const d = r.step_times[i] - r.step_times[i - 1]; if (d >= 0.25 && d <= 1.5) iv.push(d); }
+  drawFence($("resFence"), iv.slice(0, 60));
+  $("verdict").textContent = verdictText(r);
+  $("big").innerHTML = [[r.step_count, 0, "adım"], [r.cadence_spm, 0, "adım/dk"], [r.stride_time_s, 2, "sn, adım çifti"]]
+    .map(([v, d, u]) => `<div><div class="n">${fmt(v, d)}</div><div class="u">${u}</div></div>`).join("");
+  $("warns").innerHTML = r.warnings.map(w => `<div class="notice warn">${esc(w)}</div>`).join("");
 
-  $("warns").innerHTML = r.warnings.map(w => `<div class="card warnbox">⚠ ${w}</div>`).join("");
-
-  const rows = [];
-  for (const key of ["stride_cov_pct", "step_asymmetry_pct", "cadence_spm"]) {
-    const ref = Gait.REFERENCE[key], v = r[key], cls = Gait.rate(key, v);
-    let bar = "";
-    if ("good" in ref) { const pos = Math.min(100, (v / (ref.warn * 1.5)) * 100); bar = `<div class="bar"><i style="left:${pos}%"></i></div>`; }
-    rows.push(`<div class="row"><div style="flex:1"><div class="name">${ref.label}: ${ref.unit === "%" ? "%" + fmt(v, 1) : fmt(v, 0) + " " + ref.unit}</div>${bar}<div class="note">${ref.note}</div>
-      ${key !== "cadence_spm" ? delta(key, 1, true) : ""}</div><span class="pill ${cls}">${LABEL[cls]}</span></div>`);
-  }
-  $("rated").innerHTML = rows.join("");
+  const prev = store.get().filter(h => h.date !== meta.date && (h.tag || "") === (meta.tag || "")).slice(-1)[0];
+  $("metrics").innerHTML = METRICS.map(m => {
+    const v = r[m.key], st = Gait.rate(m.key, v), ref = Gait.REFERENCE[m.key];
+    let scale = "";
+    if ("good" in ref) {
+      const max = ref.warn * 2, pos = x => Math.min(99, Math.max(1, (x / max) * 100));
+      scale = `<div class="scale"><span></span><span></span><span></span><i style="left:${pos(v)}%"></i></div>
+        <div class="scale-l"><span style="left:0">0</span><span style="left:${pos(ref.good)}%">${pct(ref.good, 0)}</span><span style="left:${pos(ref.warn)}%">${pct(ref.warn, 0)}</span><span style="left:100%">${pct(max, 0)}</span></div>`;
+    }
+    let chg = "";
+    if (prev && Number.isFinite(prev[m.key])) {
+      const d = v - prev[m.key], lowerBetter = "good" in ref;
+      const better = lowerBetter ? d < 0 : Math.abs(v - 112) < Math.abs(prev[m.key] - 112);
+      const amt = m.key === "cadence_spm" ? fmt(Math.abs(d), 0) + " adım/dk" : fmt(Math.abs(d), 1) + " puan";
+      chg = Math.abs(d) < (m.key === "cadence_spm" ? 1 : 0.1) ? `<div class="chg mute">Önceki ölçümle aynı</div>`
+        : `<div class="chg ${better ? "up" : "down"}">Önceki ölçüme göre ${amt} ${d > 0 ? "arttı" : "azaldı"}</div>`;
+    }
+    return `<div class="metric"><div class="top"><span class="name">${m.name}<span class="tag ${st}">${STATUS[st]}</span></span><span class="val">${m.fmt(v)}</span></div>
+      ${scale}<p class="why">${m.why}</p>${chg}</div>`;
+  }).join("");
   drawSignal(r._debug);
 
   if (meta.save) {
-    const h = store.get();
-    const { _debug, warnings, ok, ...keep } = r;
-    h.push({ date: meta.date, tag: meta.tag, ...keep });
-    store.set(h); meta.save = false;
+    const h = store.get(); const { _debug, warnings, ok, step_times, ...keep } = r;
+    h.push({ date: meta.date, tag: meta.tag, ...keep }); store.set(h); meta.save = false;
   }
 }
-
-function drawSignal({ t, signal, peaks }) {
-  const c = $("sig"), g = c.getContext("2d"), W = c.width, H = c.height;
+function drawSignal({ signal, peaks }) {
+  const c = $("sig"), g = c.getContext("2d"), W = c.width, H = c.height, css = getComputedStyle(document.documentElement);
   g.clearRect(0, 0, W, H);
-  const n = Math.min(signal.length, 50 * 15);          // ilk 15 saniye
-  const s = signal.slice(0, n); let mx = 0; for (const v of s) mx = Math.max(mx, Math.abs(v));
+  const n = Math.min(signal.length, 50 * 15), s = signal.slice(0, n); let mx = 0; for (const v of s) mx = Math.max(mx, Math.abs(v));
   const X = i => (i / (n - 1)) * W, Y = v => H / 2 - (v / (mx || 1)) * (H / 2 - 10);
-  g.strokeStyle = "#e3e7ec"; g.beginPath(); g.moveTo(0, H / 2); g.lineTo(W, H / 2); g.stroke();
-  g.strokeStyle = "#1f6feb"; g.lineWidth = 2.5; g.beginPath();
-  s.forEach((v, i) => (i ? g.lineTo(X(i), Y(v)) : g.moveTo(X(i), Y(v)))); g.stroke();
-  g.fillStyle = "#c2413b";
-  for (const p of peaks) if (p < n) { g.beginPath(); g.arc(X(p), Y(s[p]), 6, 0, 7); g.fill(); }
+  g.strokeStyle = css.getPropertyValue("--rule"); g.lineWidth = 2; g.beginPath(); g.moveTo(0, H / 2); g.lineTo(W, H / 2); g.stroke();
+  g.strokeStyle = css.getPropertyValue("--b"); g.lineWidth = 2.5; g.beginPath(); s.forEach((v, i) => (i ? g.lineTo(X(i), Y(v)) : g.moveTo(X(i), Y(v)))); g.stroke();
+  g.fillStyle = css.getPropertyValue("--a"); for (const p of peaks) if (p < n) { g.beginPath(); g.arc(X(p), Y(s[p]), 6, 0, 7); g.fill(); }
 }
 
-/* ---------- paylaşım ---------- */
-async function shareText(name, text) {
-  const file = new File([text], name, { type: "text/csv" });
-  try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name }); return; } } catch (e) { if (e.name === "AbortError") return; }
-  const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = name; a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+/* ---------------- rapor ve paylaşım ---------------- */
+$("report").addEventListener("click", () => { const d = $("result").querySelector("details"), o = d.open; d.open = true; window.print(); d.open = o; });
+async function shareFile(name, text, type = "text/csv") {
+  const file = new File([text], name, { type });
+  try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name }); return; } }
+  catch (e) { if (e.name === "AbortError") return; }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
+const slug = s => (s || "").replace(/[^\p{L}\p{N}]+/gu, "_").replace(/^_|_$/g, "");
 $("share").addEventListener("click", () => {
   if (!last) return;
   const lines = ["t,x,y,z", ...last.raw.map(p => `${p.t.toFixed(4)},${p.x.toFixed(4)},${p.y.toFixed(4)},${p.z.toFixed(4)}`)];
-  const stamp = last.meta.date.slice(0, 16).replace(/[:T]/g, "-");
-  shareText(`adim-${stamp}${last.meta.tag ? "-" + last.meta.tag.replace(/[^\p{L}\p{N}]+/gu, "_") : ""}.csv`, lines.join("\n"));
+  shareFile(`adim-${last.meta.date.slice(0, 16).replace(/[:T]/g, "-")}${last.meta.tag ? "-" + slug(last.meta.tag) : ""}.csv`, lines.join("\n"));
 });
 $("histCsv").addEventListener("click", () => {
   const h = store.get(); if (!h.length) return;
-  const keys = Object.keys(h[h.length - 1]);
-  shareText("adim-gecmis.csv", [keys.join(","), ...h.map(r => keys.map(k => JSON.stringify(r[k] ?? "")).join(","))].join("\n"));
+  const keys = ["date", "tag", "step_count", "cadence_spm", "stride_time_s", "stride_cov_pct", "step_asymmetry_pct", "stride_regularity", "analyzed_s"];
+  shareFile("adim-gecmis.csv", [keys.join(","), ...h.map(r => keys.map(k => JSON.stringify(r[k] ?? "")).join(","))].join("\n"));
 });
-
-/* ---------- geçmiş ---------- */
-function renderHistory() {
-  const h = store.get().slice().reverse();
-  $("histList").innerHTML = h.length ? h.map(r => `<div class="row"><div><div class="name">${new Date(r.date).toLocaleString("tr-TR", { dateStyle: "short", timeStyle: "short" })}${r.tag ? " · " + r.tag.replace(/[<>&]/g, "") : ""}</div>
-     <div class="note">${fmt(r.cadence_spm, 0)} adım/dk · CoV %${fmt(r.stride_cov_pct)} · asimetri %${fmt(r.step_asymmetry_pct)}</div></div>
-     <span class="pill ${Gait.rate("stride_cov_pct", r.stride_cov_pct)}">${LABEL[Gait.rate("stride_cov_pct", r.stride_cov_pct)]}</span></div>`).join("")
-    : `<div class="small">Henüz ölçüm yok.</div>`;
-  show("history");
-}
-$("histBtn").addEventListener("click", renderHistory);
-$("histBack").addEventListener("click", () => show("home"));
-$("back").addEventListener("click", () => show("home"));
 $("again").addEventListener("click", () => show("home"));
 
-/* ---------- örnek veri (sensörsüz cihazda gösterim için) ---------- */
+/* ---------------- geçmiş ve gidişat ---------------- */
+function sparkline(points, { lo, hi, band }) {
+  const W = 520, H = 90, n = points.length, X = i => n === 1 ? W / 2 : 8 + (i / (n - 1)) * (W - 16), Y = v => H - 8 - ((v - lo) / (hi - lo || 1)) * (H - 16);
+  let s = `<svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">`;
+  if (band) s += `<rect x="0" y="${Y(band)}" width="${W}" height="${H - 8 - Y(band)}" fill="var(--good-bg)"/>`;
+  s += `<polyline fill="none" stroke="var(--a)" stroke-width="3" stroke-linejoin="round" vector-effect="non-scaling-stroke" points="${points.map((v, i) => X(i) + "," + Y(v)).join(" ")}"/>`;
+  points.forEach((v, i) => { s += `<circle cx="${X(i)}" cy="${Y(v)}" r="5" fill="var(--a)"/>`; });
+  return s + "</svg>";
+}
+function renderHistory() {
+  const all = store.get();
+  const focus = all.length ? (all[all.length - 1].tag || "") : null;
+  const series = all.filter(h => (h.tag || "") === focus);
+  $("histSub").textContent = all.length ? `Bu cihazda ${all.length} ölçüm var.` : "Bu cihazda henüz ölçüm yok.";
+  $("trend").innerHTML = series.length >= 2 ? (() => {
+    const v = series.map(h => h.stride_cov_pct), hi = Math.max(6, ...v) * 1.1;
+    return `<h2>${esc(focus || "Etiketsiz ölçümler")}: adım düzensizliği</h2>
+      <p class="small mute" style="margin-top:4px">Son ${series.length} ölçüm. Yeşil bant sağlıklı aralık (%3'e kadar); çizginin aşağı inmesi iyileşme demektir.</p>
+      ${sparkline(v, { lo: 0, hi, band: 3 })}
+      <div class="dates"><span>${new Date(series[0].date).toLocaleDateString("tr-TR")}</span><span>${new Date(series[series.length - 1].date).toLocaleDateString("tr-TR")}</span></div>`;
+  })() : "";
+  $("histList").innerHTML = all.length ? `<h2>Tüm ölçümler</h2>` + all.slice().reverse().map(r => {
+    const st = Gait.rate("stride_cov_pct", r.stride_cov_pct);
+    return `<div class="hrow"><div><div class="d">${esc(r.tag || "Etiketsiz")}</div><div class="s">${dateTxt(r.date)}</div>
+      <div class="s">${fmt(r.cadence_spm, 0)} adım/dk, düzensizlik ${pct(r.stride_cov_pct)}, dengesizlik ${pct(r.step_asymmetry_pct)}</div></div>
+      <span><span class="tag ${st}">${STATUS[st]}</span></span></div>`;
+  }).join("") : `<p class="empty">İlk ölçümü yaptığınızda burada listelenir. Aynı kişinin ölçümleri bir grafikle karşılaştırılır.</p>`;
+  $("histCsv").classList.toggle("hidden", !all.length);
+  show("history");
+}
+
+/* ---------------- örnek veri ---------------- */
 function demoSamples(seed = 7) {
   let s = seed; const r = () => ((s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296);
   const gs = () => Math.sqrt(-2 * Math.log(r() + 1e-12)) * Math.cos(2 * Math.PI * r());
@@ -354,7 +544,7 @@ function demoSamples(seed = 7) {
   return out;
 }
 $("demo").addEventListener("click", () => render(demoSamples(), { tag: "", date: new Date().toISOString(), demo: true, save: false }));
-if (new URLSearchParams(location.search).has("demo")) $("demo").click();
+if (Q.has("demo")) $("demo").click();
 </script>
 </body>
 </html>

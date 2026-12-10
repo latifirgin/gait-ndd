@@ -164,6 +164,7 @@
       symmetry_ratio: ad2.value > 0 ? ad1.value / ad2.value : NaN,
       rejected_intervals: nRaw - steps.length,
       warnings: [],
+      step_times: stepT,
       _debug: { t: segT, signal: seg, peaks },
     };
     if (res.rejected_intervals > 0.15 * nRaw) res.warnings.push("Adımların bir kısmı tutarsız algılandı (dönüş, duraklama ya da telefon hareketi). Sonuçlar daha az güvenilir.");
