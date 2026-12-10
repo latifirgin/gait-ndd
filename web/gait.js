@@ -9,7 +9,8 @@
  *  1. Düzensiz örnekleri 50 Hz'e doğrusal enterpolasyon.
  *  2. Yönelimden bağımsız büyüklük |a| − ortalama  (telefon cepte nasıl durursa dursun).
  *  3. 0.5–3 Hz Butterworth bant geçiren, ileri-geri (sıfır faz) → adım frekansı bandı.
- *  4. Tepe bulma: min. aralık 0.3 s, eşik 0.5·std → topuk vuruşları; parabolik alt-örnek zamanlama.
+ *  4. Adım periyodu otokorelasyondan; her beklenen adım penceresinde en güçlü tepe (zayıf karşı ayak
+ *     vuruşlarını kaçırmaz); parabolik alt-örnek zamanlama. Dönüş/duraklama stride'ları CoV'dan hariç.
  *  5. Başta/sonda 3 s atılır (başlama/durma), 0.25–1.5 s dışındaki adım aralıkları atılır.
  *
  * Araştırma prototipidir; tanı amaçlı değildir.
@@ -148,6 +149,43 @@
   }
 
   /**
+   * Adım periyodu tahmini (otokorelasyon). Telefon tek cepte olduğundan karşı ayağın vuruşu zayıf
+   * kalabilir; o zaman en güçlü tekrar stride'dır (2 adım). Bulunan en güçlü tepenin yarısında da
+   * bir tepe varsa adım periyodu odur.
+   */
+  function stepPeriod(x, fs) {
+    const r = autocorr(x, Math.round(2.4 * fs));
+    const isMax = k => k > 0 && k < r.length - 1 && r[k] >= r[k - 1] && r[k] > r[k + 1];
+    // En yüksek tepenin %85'ine ulaşan İLK tepe (2·stride gibi katları seçmemek için)
+    const maxima = []; for (let k = Math.round(0.6 * fs); k < r.length - 1; k++) if (isMax(k)) maxima.push(k);
+    if (!maxima.length) return NaN;
+    const top = Math.max(...maxima.map(k => r[k]));
+    const best = maxima.find(k => r[k] >= 0.85 * top);
+    let half = -1, halfR = -Infinity;
+    for (let k = Math.round(0.4 * best); k <= Math.round(0.6 * best); k++) if (isMax(k) && r[k] > halfR) { halfR = r[k]; half = k; }
+    return (half > 0 && halfR > 0 && half / fs >= 0.25 ? half : best) / fs;
+  }
+
+  /**
+   * Periyot rehberli tepe seçimi: her beklenen adım penceresinde [0.6T, 1.6T] en güçlü noktayı alır.
+   * Sabit eşik kullanmadığı için zayıf taraftaki adımları kaçırmaz; T yavaşça uyarlanır.
+   */
+  function guidedPeaks(x, fs, T) {
+    const out = []; let n = Math.round(T * fs);
+    let i0 = 0; for (let i = 1; i < Math.min(x.length, Math.round(1.2 * n)); i++) if (x[i] > x[i0]) i0 = i;
+    out.push(i0);
+    while (true) {
+      const prev = out[out.length - 1], lo = prev + Math.round(0.6 * n), hi = Math.min(x.length - 1, prev + Math.round(1.6 * n));
+      if (lo >= x.length - 1) break;
+      let k = lo; for (let i = lo; i <= hi; i++) if (x[i] > x[k]) k = i;
+      out.push(k);
+      const iv = k - prev; if (iv > 0.75 * n && iv < 1.3 * n) n = Math.round(0.85 * n + 0.15 * iv);
+      if (hi >= x.length - 1) break;
+    }
+    return out;
+  }
+
+  /**
    * Ana fonksiyon.
    * @returns {object} ölçütler + uyarılar; yeterli veri yoksa {ok:false, error}
    */
@@ -164,7 +202,9 @@
     const sd = std(seg);
     if (!(sd > 0.15)) return { ok: false, error: "Hareket algılanmadı. Telefonun cepte olduğundan ve yürüdüğünüzden emin olun." };
 
-    const peaks = findPeaks(seg, Math.round(0.3 * fs), 0.5 * sd);
+    const T = stepPeriod(seg, fs);
+    if (!(T >= 0.25 && T <= 1.5)) return { ok: false, error: "Yürüyüş ritmi bulunamadı. Düz bir yolda en az 30 s kesintisiz yürüyün." };
+    const peaks = guidedPeaks(seg, fs, T);
     // Parabolik interpolasyon: tepe zamanını örnekler arasında bul (20 ms nicemleme hatasını azaltır)
     const stepT = peaks.map(i => {
       if (i <= 0 || i >= seg.length - 1) return segT[i];
@@ -183,6 +223,8 @@
       const s = stepT[i] - stepT[i - 2];
       if (s >= 0.5 && s <= 3.0) strides.push(s);
     }
+    const medStride = median(strides);
+    const stridesClean = strides.filter(v => v >= 0.6 * medStride && v <= 1.5 * medStride);
     const odd = steps.filter((_, i) => i % 2 === 0), even = steps.filter((_, i) => i % 2 === 1);
     const mo = mean(odd), me = mean(even);
 
@@ -203,7 +245,8 @@
       cadence_spm: 60 / mean(steps),
       step_time_s: mean(steps),
       stride_time_s: mean(strides),
-      stride_cov_pct: 100 * std(strides) / mean(strides),
+      stride_cov_pct: 100 * std(stridesClean) / mean(stridesClean),
+      excluded_strides: strides.length - stridesClean.length,
       step_cov_pct: 100 * std(steps) / mean(steps),
       step_asymmetry_pct: 100 * Math.abs(mo - me) / ((mo + me) / 2),
       step_regularity: ad1.value,
