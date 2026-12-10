@@ -199,7 +199,7 @@
     <div id="homeErr" class="notice err hidden" role="alert"></div>
     <div class="row-actions"><button class="link" id="demo">Örnek sonucu göster</button></div>
 
-    <p class="foot">Araştırma prototipidir; tanı aracı değildir ve bir sağlık profesyonelinin değerlendirmesinin yerine geçmez. Ölçümler yalnızca bu cihazda saklanır, hiçbir sunucuya gönderilmez.</p>
+    <p class="foot">Araştırma prototipidir; tanı aracı değildir ve bir sağlık profesyonelinin değerlendirmesinin yerine geçmez. Ölçümler yalnızca bu cihazda saklanır, hiçbir sunucuya gönderilmez. <span id="verHome"></span></p>
   </section>
 
   <!-- ================= SONUÇ ================= -->
@@ -222,6 +222,7 @@
       <h2>Değerlendirme</h2>
       <div id="metrics"></div>
 
+      <p class="small mute" id="techVals" style="margin-top:14px"></p>
       <details>
         <summary>Ham sinyali göster</summary>
         <canvas id="sig" width="1000" height="220"></canvas>
@@ -261,6 +262,7 @@ const Q = new URLSearchParams(location.search);
 const TEST = Q.has("test");
 const COUNTDOWN = TEST ? 1 : 10;
 const NS = "http://www.w3.org/2000/svg";
+const VERSION = "v0.5";
 let duration = TEST ? 25 : 60, samples = [], last = null, wakeLock = null, audio = null, timer = null, recording = false, view = "home";
 
 /* ---------------- yardımcılar ---------------- */
@@ -431,7 +433,7 @@ function render(raw, meta) {
   show("result");
   const r = Gait.analyze(raw);
   $("resTitle").textContent = meta.tag || "Ölçüm sonucu";
-  $("resMeta").textContent = dateTxt(meta.date) + (meta.demo ? ", örnek veri" : "") + (r.ok ? `, ${fmt(r.analyzed_s, 0)} saniye yürüyüş analiz edildi` : "");
+  $("resMeta").textContent = `${VERSION}, ` + dateTxt(meta.date) + (meta.demo ? ", örnek veri" : "") + (r.ok ? `, ${fmt(r.analyzed_s, 0)} saniye yürüyüş analiz edildi` : "");
   $("resErr").classList.toggle("hidden", r.ok); $("resBody").classList.toggle("hidden", !r.ok); $("report").classList.toggle("hidden", !r.ok);
   if (!r.ok) {
     $("resTitle").textContent = r.notWalking ? "Yürüyüş algılanmadı" : "Ölçüm tamamlanamadı";
@@ -468,6 +470,7 @@ function render(raw, meta) {
       ${scale}<p class="why">${m.why}</p>${chg}</div>`;
   }).join("");
   drawSignal(r._debug);
+  $("techVals").textContent = "Teknik değerler: " + Object.entries(r.walking_features || {}).map(([k, v]) => `${k}=${Number.isFinite(v) ? v.toFixed(2) : v}`).join(", ");
 
   if (meta.save) {
     const h = store.get(); const { _debug, warnings, ok, step_times, ...keep } = r;
@@ -549,6 +552,7 @@ function demoSamples(seed = 7) {
   return out;
 }
 $("demo").addEventListener("click", () => render(demoSamples(), { tag: "", date: new Date().toISOString(), demo: true, save: false }));
+$("verHome").textContent = `Sürüm ${VERSION}.`;
 if (Q.has("demo")) $("demo").click();
 </script>
 </body>
