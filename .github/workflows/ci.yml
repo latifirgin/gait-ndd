@@ -21,6 +21,11 @@ jobs:
         run: ruff check src scripts tests app
       - name: Testler
         run: pytest -q
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Adım web uygulaması testleri (gait.js)
+        run: node --test web/tests/*.test.js
       - name: Sabit sayı / rastgele bölme taraması
         # "sizinti-deneyi" işaretli satırlar: sızıntının etkisini ÖLÇMEK için bilerek rastgele bölme (scripts/run_advanced.py)
         run: |
