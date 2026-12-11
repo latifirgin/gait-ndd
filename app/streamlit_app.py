@@ -87,6 +87,77 @@ def fold_model(fold: int):
     raise KeyError(fold)
 
 
+ALPHA = 0.10  # conformal: %90 kapsama hedefi
+
+
+@st.cache_resource
+def conformal_thresholds(fold: int | None):
+    """Sınıf koşullu (Mondrian) conformal eşikleri q_k.
+
+    fold verilirse yalnızca o fold'un EĞİTİM denekleri, verilmezse tüm denekler kullanılır.
+    Bu denekler üzerinde iç 5 katlı denek bazlı CV → fold dışı denek olasılıkları →
+    uygunsuzluk skoru 1 − p(gerçek sınıf) → her sınıf için ⌈(n+1)(1−α)⌉/n kuantili.
+    Test deneği için küme = {k : 1 − p_k ≤ q_k}  (scripts/run_advanced.py, deney 5 ile aynı yöntem).
+    """
+    from sklearn.model_selection import StratifiedGroupKFold
+
+    from gait.evaluation.splits import iter_folds, load_folds
+    from gait.models.classical import build_pipeline, consensus_params, feature_columns
+
+    feats = pd.read_parquet(resolve(cfg["features"]["output_file"]))
+    best = json.loads((resolve(ev["paths"]["predictions_dir"]) / "best_params_rf.json").read_text())
+    if fold is None:
+        idx, bp = np.arange(len(feats)), consensus_params(best)
+    else:
+        folds = load_folds(resolve(ev["paths"]["folds"]), ev["n_splits"])
+        idx = next(tr for k, tr, _ in iter_folds(feats["subject_id"], folds) if k == fold)
+        bp = {a: v for a, v in best[fold].items() if a not in ("fold", "inner_score")}
+    cols = feature_columns(feats)
+    X = feats.iloc[idx][cols].to_numpy(float)
+    y = feats.iloc[idx]["label"].to_numpy(int)
+    g = feats.iloc[idx]["subject_id"].astype(str).to_numpy()
+    P = np.zeros((len(y), len(CLASSES)))
+    inner = StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=cfg["project"]["seed"])
+    for itr, ite in inner.split(X, y, g):
+        pipe = build_pipeline("rf", cfg["classical"], cfg["project"]["seed"]).set_params(**{f"clf__{a}": v for a, v in bp.items()})
+        pipe.fit(X[itr], y[itr])
+        P[ite] = pipe.predict_proba(X[ite])
+    subj = pd.DataFrame(P).assign(g=g, y=y).groupby("g").mean()
+    q = np.ones(len(CLASSES))
+    for k in range(len(CLASSES)):
+        sc = 1 - subj.loc[subj["y"] == k, k].to_numpy()
+        n = len(sc)
+        lvl = np.ceil((n + 1) * (1 - ALPHA)) / n if n else 2
+        q[k] = 1.0 if lvl > 1 else float(np.quantile(sc, lvl, method="higher"))
+    return q
+
+
+@st.cache_data
+def dfa_reference() -> pd.DataFrame | None:
+    path = resolve("results/advanced/nonlinear_by_subject.csv")
+    if not path.exists():
+        return None
+    nl = pd.read_csv(path, index_col=0)
+    nl["grup"] = [next(c for c in CLASSES if sid.startswith(c)) for sid in nl.index]
+    nl["alpha"] = nl[["stride_l__dfa_alpha", "stride_r__dfa_alpha"]].mean(axis=1)
+    return nl
+
+
+def dfa_figure(alpha_val: float, ref: pd.DataFrame) -> go.Figure:
+    fig = go.Figure()
+    for c in CLASSES:
+        v = ref.loc[ref["grup"] == c, "alpha"].dropna()
+        fig.add_box(x=v, name=NAMES[c], marker_color=COLORS[c], boxpoints="all", jitter=0.4, pointpos=0, line_width=1.2,
+                    fillcolor="rgba(0,0,0,0)", hoverinfo="x")
+    fig.add_vline(x=alpha_val, line_width=3, line_color="#1B2A2F")
+    fig.add_annotation(x=alpha_val, y=1.16, yref="paper", text=f"bu kayıt: {alpha_val:.2f}".replace(".", ","), showarrow=False, font=dict(size=13))
+    for xv, lab in ((0.5, "rastgele (0,5)"), (1.0, "1/f düzen (1,0)")):
+        fig.add_vline(x=xv, line_dash="dot", line_color="#9AAAA8")
+        fig.add_annotation(x=xv, y=1.04, yref="paper", text=lab, showarrow=False, font=dict(size=11, color="#5E6E72"))
+    fig.update_layout(height=300, margin=dict(l=10, r=10, t=56, b=40), showlegend=False, xaxis_title="DFA-α")
+    return fig
+
+
 @st.cache_data
 def sample_subjects() -> pd.DataFrame:
     """Ham verisi diskte bulunan ve folds.csv'de yer alan denekler."""
@@ -167,7 +238,7 @@ with st.sidebar:
         except FileNotFoundError:
             st.caption("metrics_rf.csv yok – önce scripts/run_step3.py")
 
-steps, model, true_label, note = None, None, None, ""
+steps, model, true_label, note, fold_used = None, None, None, "", None
 if mode.startswith("Örnek"):
     opts = samples.assign(disp=lambda x: x["subject_id"] + "  ·  " + x["label"].map(lambda i: NAMES[CLASSES[i]]))
     pick = st.sidebar.selectbox("Denek", opts["disp"])
@@ -177,6 +248,7 @@ if mode.startswith("Örnek"):
     try:
         with st.spinner("Bu deneği görmemiş model hazırlanıyor…"):
             model = fold_model(int(row["fold"]))
+            fold_used = int(row["fold"])
         note = (f"Bu denek (**{row['subject_id']}**) fold {int(row['fold'])}'in test kümesindedir; "
                 "kullanılan model onu eğitimde hiç görmemiştir.")
     except Exception as e:  # features/folds yoksa
@@ -228,8 +300,42 @@ with c1:
 with c2:
     st.plotly_chart(proba_figure(res["proba"]), width="stretch")
 
+try:
+    with st.spinner("Güven kümesi hesaplanıyor…"):
+        q = conformal_thresholds(fold_used)
+    cset = [c for i, c in enumerate(CLASSES) if 1 - res["proba"][c] <= q[i]]
+    names_set = ", ".join(NAMES[c] for c in cset) or "hiçbiri"
+    if len(cset) == 1:
+        st.success(f"**%90 güvenceli karar:** {names_set}. Model bu kayıtta tek bir örüntüde yeterince emin.")
+    else:
+        st.info(f"**%90 güvenceli aday küme:** {names_set}. Model bu kayıtta {len(cset)} örüntü arasında kesin ayrım "
+                "yapamıyor; gerçek sınıfın bu kümede olma olasılığı en az %90'dır.")
+    st.caption("Sınıf koşullu conformal tahmin. Model emin olmadığında tek bir tahmine zorlamak yerine bunu açıkça söyler.")
+except Exception as e:  # özellik dosyası yoksa demo yine çalışsın
+    st.caption(f"Güven kümesi hesaplanamadı: {e}")
+
 st.subheader("3 · Neden bu sonuç? (SHAP)")
 st.markdown(explanation(res))
 st.plotly_chart(shap_figure(res["shap"], res["label"]), width="stretch")
 with st.expander("Ham SHAP tablosu"):
     st.dataframe(res["shap"].assign(açıklama=res["shap"]["feature"].map(humanize)), width="stretch")
+
+ref = dfa_reference()
+if ref is not None:
+    from gait.features.nonlinear import dfa_alpha
+    from gait.preprocessing.cleaning import clean_subject
+    st.subheader("4 · Adım ritminin fraktal düzeni (DFA-α)")
+    try:
+        body = steps[[d["time_column"], *d["channels"]]].reset_index(drop=True)
+        clean, _ = clean_subject(body, cfg["preprocessing"], d["time_column"], d["channels"])
+        a = float(np.nanmean([dfa_alpha(clean["stride_l"].to_numpy()), dfa_alpha(clean["stride_r"].to_numpy())]))
+        st.markdown(
+            "Sağlıklı yürüyüşte adım süreleri rastgele değil, uzun erimli bir düzen taşır (α ≈ 1). "
+            "Huntington hastalığında bu düzen kaybolur ve α rastgeleliğe (0,5) yaklaşır "
+            "(Hausdorff vd., 1997; bizim verimizde Huntington 0,63, sağlıklı 0,94, p = 0,00015). "
+            f"Bu kaydın değeri **{a:.2f}**.".replace(f"{a:.2f}", f"{a:.2f}".replace(".", ",")))
+        st.plotly_chart(dfa_figure(a, ref), width="stretch")
+        st.caption("Kutular: veri setindeki 63 deneğin grup dağılımı. DFA-α tek başına tanı koymaz; sınıflandırıcıya eklendiğinde "
+                   "doğruluğu artırmadı, ancak Huntington'daki dinamik bozulmayı açıkça gösterir.")
+    except Exception as e:
+        st.caption(f"DFA-α hesaplanamadı: {e}")
