@@ -5,6 +5,7 @@
   3  nonlinear    DFA-α + Sample Entropy eklenince ne değişiyor (eşleştirilmiş tekrarlı CV)
   4  conformal    Denek bazlı çapraz-conformal tahmin kümeleri (hedef kapsama %90)
   5  mondrian     Sınıf koşullu conformal (kapsama garantisi her sınıf için ayrı)
+  7  selection    Fold içi öznitelik seçimi (top 15) ve denek düzeyi modeller (lojistik / RF)
   6  hierarchical Önce sağlıklı/hasta, sonra hangi hastalık; düz modelle eşleştirilmiş karşılaştırma + tarama metrikleri
 
 Tümü aynı RF ayarlarıyla (iç içe CV'de fold'ların çoğunda seçilen) çalışır → karşılaştırmalar adil.
@@ -394,6 +395,56 @@ def exp_hierarchical(feats, cols, n_rep=10):
                 screening_std=sc.std(numeric_only=True).drop("seed").to_dict())
 
 
+# --------------------------------------------------------------------------- 7. öznitelik seçimi ve denek düzeyi model
+def exp_selection(feats, cols, n_rep=10, top_k=15):
+    """(a) temel RF, (b) fold İÇİNDE RF önemine göre en iyi top_k öznitelik (SelectFromModel, yalnızca eğitime fit),
+    (c) denek düzeyi: pencere özniteliklerinin denek ortancası + DFA/SampEn → lojistik regresyon ve RF.
+    Hepsi aynı denek bölmeleri üzerinde, eşleştirilmiş karşılaştırma."""
+    from sklearn.feature_selection import SelectFromModel
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.pipeline import make_pipeline
+    from sklearn.preprocessing import StandardScaler
+
+    X, y, g = feats[cols].to_numpy(float), feats["label"].to_numpy(int), feats["subject_id"].to_numpy(str)
+    steps = pd.read_parquet(resolve(CFG["output"]["processed_dir"]) / CFG["output"]["step_table_file"])
+    nl = subject_nonlinear_features(steps)
+    subj = feats.groupby("subject_id")[cols].median().join(nl)
+    ys_all = feats.groupby("subject_id")["label"].first().loc[subj.index].to_numpy(int)
+    Xs_all = subj.to_numpy(float)
+    sid_all = subj.index.to_numpy(str)
+    rows = []
+    for seed in range(n_rep):
+        sp = sgkf_splits(y, g, seed)
+        # (a) temel ve (b) fold içi seçim – pencere düzeyi
+        Pa, Pb = np.zeros((len(y), K)), np.zeros((len(y), K))
+        for tr, te in sp:
+            Pa[te] = rf(seed).fit(X[tr], y[tr]).predict_proba(X[te])
+            sel = make_pipeline(SelectFromModel(rf(seed), max_features=top_k, threshold=-np.inf), rf(seed))
+            Pb[te] = sel.fit(X[tr], y[tr]).predict_proba(X[te])
+        for name, P in (("a_temel", Pa), ("b_fold_ici_secim", Pb)):
+            _, ys, Ps = subject_probs(g, y, P)
+            rows.append(dict(seed=seed, model=name, **dict(zip(("accuracy", "macro_f1"), scores(ys, Ps)))))
+        # (c) denek düzeyi – AYNI denek bölmeleri
+        for name, mk in (("c_denek_lojistik", lambda: make_pipeline(StandardScaler(), LogisticRegression(C=0.3, max_iter=2000, class_weight="balanced"))),
+                         ("c_denek_rf", lambda s=seed: rf(s))):
+            Pc = np.zeros((len(ys_all), K))
+            for tr, te in sp:
+                trs, tes = np.isin(sid_all, np.unique(g[tr])), np.isin(sid_all, np.unique(g[te]))
+                m = mk().fit(Xs_all[trs], ys_all[trs])
+                Pc[tes] = m.predict_proba(Xs_all[tes])
+            rows.append(dict(seed=seed, model=name, **dict(zip(("accuracy", "macro_f1"), scores(ys_all, Pc)))))
+    df = pd.DataFrame(rows)
+    df.to_csv(OUT / "selection_cv.csv", index=False)
+    piv = df.pivot(index="seed", columns="model", values="macro_f1")
+    out = {}
+    for m in piv.columns:
+        d = piv[m] - piv["a_temel"]
+        out[m] = dict(macro_f1=piv[m].mean(), sd=piv[m].std(), diff=d.mean(), diff_sd=d.std(), wins=int((d > 0).sum()),
+                      accuracy=df[df.model == m].accuracy.mean())
+    print(pd.DataFrame(out).T.round(3).to_string())
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("which", nargs="*", default=["leakage", "stats", "nonlinear", "conformal"])
@@ -418,6 +469,8 @@ def main():
             summary[w] = exp_mondrian(feats, cols)
         elif w == "hierarchical":
             summary[w] = exp_hierarchical(feats, cols)
+        elif w == "selection":
+            summary[w] = exp_selection(feats, cols)
         print(f"({time.time() - t:.0f} s)")
         summary_path.write_text(json.dumps(summary, indent=1, ensure_ascii=False, default=float))
 

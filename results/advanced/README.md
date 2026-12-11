@@ -77,3 +77,18 @@ Her sınıfta yalnızca ~10–16 kalibrasyon deneği olduğundan eşikler kaba; 
   duyarlılık **%91.5**, özgüllük %72.5 (eşik 0,5).
   Yani model hastaların büyük çoğunluğunu yakalıyor ama sağlıklıların ~dörtte birini de "hasta" diye işaretliyor;
   tarama aracında kabul edilebilir yön (kaçırmak yerine fazladan yönlendirme), ama eşik klinik amaca göre ayarlanmalı.
+
+## 7. Öznitelik seçimi ve denek düzeyi modeller (neden bu model?)
+
+Aynı denek bölmeleri, 10 eşleştirilmiş tekrar; öznitelik seçimi yalnızca eğitim fold'unda yapılır (sızıntısız).
+
+| Model | Doğruluk | Macro-F1 | Fark (temele göre) | İyileşen tekrar |
+|---|---|---|---|---|
+| Temel RF (87 öznitelik, pencere) | 0.702 | 0.697 ± 0.025 | +0.000 | 0/10 |
+| Fold içinde en iyi 15 öznitelik | 0.665 | 0.665 ± 0.063 | -0.033 | 3/10 |
+| Denek düzeyi lojistik regresyon | 0.600 | 0.587 ± 0.025 | -0.110 | 0/10 |
+| Denek düzeyi RF (ortanca + DFA/SampEn) | 0.668 | 0.661 ± 0.036 | -0.036 | 2/10 |
+
+Hiçbir alternatif temel modeli geçmedi. 87 öznitelik ve pencere düzeyi eğitim, 63 denekte bile en iyi sonucu veriyor:
+pencereler denek başına ~13 örnek sağlayarak modelin kişi içi değişkenliği öğrenmesine izin veriyor; denek başına tek satıra
+indirgemek bu bilgiyi kaybettiriyor. Fold içi seçim ise küçük eğitim kümelerinde kararsız (sd 0,063).
