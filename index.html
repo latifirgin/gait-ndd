@@ -262,7 +262,13 @@ const Q = new URLSearchParams(location.search);
 const TEST = Q.has("test");
 const COUNTDOWN = TEST ? 1 : 10;
 const NS = "http://www.w3.org/2000/svg";
-const VERSION = "v0.5";
+const VERSION = "v0.6";
+const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const HELP = IS_IOS
+  ? { browser: "iPhone'da Safari ile açın.", perm: "Ayarlar › Safari › Hareket ve Yönlendirme Erişimi'ni açın, sonra sayfayı yenileyin.",
+      lock: "Ayarlar › Ekran ve Parlaklık › Otomatik Kilit'i en az 2 dakika yapıp tekrar başlatın." }
+  : { browser: "Android'de Chrome ile açın.", perm: "Chrome'da adres çubuğundaki simgeye dokunun › Site ayarları › Hareket sensörleri › İzin ver; sonra sayfayı yenileyin.",
+      lock: "Ayarlar › Ekran › Ekran zaman aşımı'nı en az 2 dakika yapıp tekrar başlatın." };
 let duration = TEST ? 25 : 60, samples = [], last = null, wakeLock = null, audio = null, timer = null, recording = false, view = "home";
 
 /* ---------------- yardımcılar ---------------- */
@@ -330,10 +336,10 @@ function onMotion(e) {
   samples.push({ t: e.timeStamp / 1000, x: a.x, y: a.y, z: a.z });
 }
 async function askPermission() {
-  if (typeof DeviceMotionEvent === "undefined") throw new Error("Bu tarayıcı hareket sensörünü desteklemiyor. iPhone'da Safari ile açın.");
+  if (typeof DeviceMotionEvent === "undefined") throw new Error("Bu tarayıcı hareket sensörünü desteklemiyor. " + HELP.browser);
   if (typeof DeviceMotionEvent.requestPermission === "function") {
     const r = await DeviceMotionEvent.requestPermission();
-    if (r !== "granted") throw new Error("Hareket sensörü izni verilmedi. Ayarlar › Safari › Hareket ve Yönlendirme Erişimi'ni açın, sonra sayfayı yenileyin.");
+    if (r !== "granted") throw new Error("Hareket sensörü izni verilmedi. " + HELP.perm);
   }
   if (!window.isSecureContext) throw new Error("Sensör yalnızca https:// adresinde çalışır.");
 }
@@ -392,13 +398,13 @@ function stopAll() {
 function finish(aborted) {
   const was = recording; stopAll(); beep(3, 990);
   if (!was) { show("home"); if (aborted) homeError("Ölçüm başlamadan durduruldu."); return; }
-  if (samples.length < 50) { show("home"); homeError("Sensörden veri gelmedi. Safari'de Hareket ve Yönlendirme Erişimi'nin açık olduğunu kontrol edip sayfayı yenileyin."); return; }
+  if (samples.length < 50) { show("home"); homeError("Sensörden veri gelmedi. " + HELP.perm); return; }
   render(samples, { tag: $("tag").value.trim(), date: new Date().toISOString(), save: true });
 }
 document.addEventListener("visibilitychange", () => {
   if (document.hidden && (recording || timer)) {
     stopAll(); show("home");
-    homeError("Ekran kilitlendiği için ölçüm durdu; iPhone kilitliyken sensörü kapatır. Ayarlar › Ekran ve Parlaklık › Otomatik Kilit'i en az 2 dakika yapıp tekrar başlatın.");
+    homeError("Ekran kilitlendiği için ölçüm durdu; telefon kilitliyken tarayıcı sensörü kapatır. " + HELP.lock);
   }
 });
 (() => {
