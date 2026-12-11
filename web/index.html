@@ -172,13 +172,24 @@
   ul.next { padding-left:20px; margin:8px 0 0; } ul.next li { margin:8px 0; }
   .sub2 { font-size:15px; color:var(--mute); margin-top:4px; max-width:40ch; }
 
+  /* araştırmaya katkı */
+  .share { margin-top:34px; padding:18px; border:1.5px solid var(--rule); border-radius:14px; background:var(--surface); }
+  .share h2 { margin-top:0; }
+  .share .code { font-size:22px; font-weight:700; letter-spacing:.04em; font-variant-numeric:tabular-nums; }
+  .share label.ck { display:grid; grid-template-columns:28px 1fr; gap:10px; align-items:start; margin-top:14px; font-size:15.5px; cursor:pointer; }
+  .share input[type=checkbox] { width:24px; height:24px; accent-color:var(--a); margin:1px 0 0; }
+  .share details p, .share details li { font-size:14.5px; color:var(--mute); }
+  .share details ul { padding-left:18px; margin:6px 0; }
+  .share .btn { margin-top:16px; } .share .btn:disabled { opacity:.45; cursor:not-allowed; }
+  .share .st { margin-top:10px; font-size:15px; } .share .st.ok { color:var(--a); } .share .st.err { color:var(--bad); }
+
   /* PDF rapor */
   .print-only { display:none; }
   @media print {
     @page { margin:16mm; }
     :root { --paper:#fff; --ink:#111; --mute:#555; --rule:#ccc; --a:#0E6E64; --b:#5B7FD6; }
     body { font-size:12pt; background:#fff; } main { max-width:none; padding:0; }
-    .bar, .btn, .row-actions, #home, #history, summary { display:none !important; }
+    .bar, .btn, .row-actions, #home, #history, summary, .share { display:none !important; }
     .print-only { display:block; margin-bottom:6mm; }
     .metric, .big, .fence, .prow, .poin, .sig-wrap { break-inside:avoid; } .prow details > p { display:block; } .poin { max-width:60mm; }
     body { font-size:11pt; } .fence { height:80px; margin:10px 0 4px; } h2 { margin-top:16px; } .metric { padding:8px 0; }
@@ -228,7 +239,7 @@
     <div id="homeErr" class="notice err hidden" role="alert"></div>
     <div class="row-actions"><button class="link" id="demo">Örnek sonucu göster</button></div>
 
-    <p class="foot">Araştırma prototipidir; tanı aracı değildir ve bir sağlık profesyonelinin değerlendirmesinin yerine geçmez. Ölçümler yalnızca bu cihazda saklanır, hiçbir sunucuya gönderilmez. <span id="verHome"></span></p>
+    <p class="foot">Araştırma prototipidir; tanı aracı değildir ve bir sağlık profesyonelinin değerlendirmesinin yerine geçmez. <span id="privacyNote">Ölçümler yalnızca bu cihazda saklanır, hiçbir sunucuya gönderilmez.</span> <span id="verHome"></span></p>
   </section>
 
   <!-- ================= SONUÇ ================= -->
@@ -265,6 +276,18 @@
 
       <h2>Ne yapmalı?</h2>
       <ul class="next" id="next"></ul>
+
+      <section class="share hidden" id="shareCard" aria-labelledby="shareH">
+        <h2 id="shareH">Araştırmaya katkıda bulunun</h2>
+        <p class="sub2" style="margin-top:6px">İsterseniz bu ölçümün <b>sonuç değerlerini</b> araştırma ekibiyle paylaşabilirsiniz. Adınız, konumunuz ve ham sensör verileriniz gönderilmez.</p>
+        <p class="small mute" style="margin-top:12px">Katılımcı kodunuz</p>
+        <div class="code" id="pid"></div>
+        <p class="small mute">Bu kod yalnızca bu telefonda saklanır. Verinizin silinmesini isterseniz bu kodu bildirmeniz yeterli.</p>
+        <details><summary>Aydınlatma metnini oku</summary><div id="kvkk"></div></details>
+        <label class="ck"><input type="checkbox" id="consent"><span>Aydınlatma metnini okudum. Ölçüm sonuçlarımın bu metinde belirtilen amaçla işlenmesine ve yurt dışındaki sunuculara aktarılmasına <b>açık rıza</b> veriyorum.</span></label>
+        <button class="btn" id="sendBtn" disabled>Sonucu gönder</button>
+        <p class="st" id="sendSt" role="status"></p>
+      </section>
 
       <h2>Ayrıntılı ölçümler</h2>
       <div class="big" id="big"></div>
@@ -309,7 +332,17 @@ const Q = new URLSearchParams(location.search);
 const TEST = Q.has("test");
 const COUNTDOWN = TEST ? 1 : 10;
 const NS = "http://www.w3.org/2000/svg";
-const VERSION = "v0.7";
+const VERSION = "v0.8";
+/* Paylaşım yapılandırması: endpoint boşsa paylaşım kartı hiç görünmez, hiçbir veri gönderilmez. */
+const SHARE = Object.assign({
+  endpoint: "",          // Google Apps Script web uygulaması URL'si
+  controller: "",        // veri sorumlusu (ad soyad / ekip adı)
+  contact: "",           // iletişim e-postası
+  purpose: "Telefonla yürüyüş ölçümü yönteminin geliştirilmesi ve doğrulanması (öğrenci araştırma projesi)",
+  retention: "Proje süresince, en fazla 2 yıl",
+  consentVersion: "r1",
+}, window.ADIM_CONFIG || {});
+const SHARE_ON = !!(SHARE.endpoint && SHARE.controller && SHARE.contact);
 const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const HELP = IS_IOS
   ? { browser: "iPhone'da Safari ile açın.", perm: "Ayarlar › Safari › Hareket ve Yönlendirme Erişimi'ni açın, sonra sayfayı yenileyin.",
@@ -489,6 +522,7 @@ function render(raw, meta) {
   $("resMeta").textContent = `${VERSION}, ` + dateTxt(meta.date) + (meta.demo ? ", örnek veri" : "") + (r.ok ? `, ${fmt(r.analyzed_s, 0)} saniye yürüyüş analiz edildi` : "");
   $("resErr").classList.toggle("hidden", r.ok); $("resBody").classList.toggle("hidden", !r.ok); $("report").classList.toggle("hidden", !r.ok);
   if (!r.ok) {
+    $("shareCard").classList.add("hidden");
     $("resTitle").textContent = r.notWalking ? "Yürüyüş algılanmadı" : "Ölçüm tamamlanamadı";
     const f = r.features ? Object.entries(r.features).map(([k, v]) => `${k}=${Number.isFinite(v) ? v.toFixed(2) : v}`).join(", ") : "";
     $("resErr").innerHTML = `${esc(r.error)}${f ? `<p class="small mute" style="margin-top:8px">Teknik değerler: ${esc(f)}</p>` : ""}`;
@@ -541,6 +575,7 @@ function render(raw, meta) {
     const h = store.get(); const { _debug, warnings, ok, step_times, ...keep } = r;
     h.push({ date: meta.date, tag: meta.tag, ...keep }); store.set(h); meta.save = false;
   }
+  setupShare(r, meta);
 }
 function drawSignal({ signal, peaks }) {
   const c = $("sig"), g = c.getContext("2d"), W = c.width, H = c.height, css = getComputedStyle(document.documentElement);
@@ -628,6 +663,64 @@ function poincareText(p, r) {
   return t;
 }
 
+
+/* ---------------- araştırmaya katkı (isteğe bağlı, açık rıza ile) ---------------- */
+function participantId() {
+  try {
+    let id = localStorage.getItem("adim.pid");
+    if (!/^K-[A-Z0-9]{4,8}$/.test(id || "")) {
+      const A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", b = new Uint8Array(5); crypto.getRandomValues(b);
+      id = "K-" + Array.from(b, x => A[x % A.length]).join(""); localStorage.setItem("adim.pid", id);
+    }
+    return id;
+  } catch { return null; }
+}
+function kvkkHtml() {
+  return `<p><b>Veri sorumlusu:</b> ${esc(SHARE.controller)} (${esc(SHARE.contact)})</p>
+  <p><b>Amaç:</b> ${esc(SHARE.purpose)}. Veriler tanı koymak ya da size özel karar vermek için kullanılmaz.</p>
+  <p><b>İşlenen veriler:</b> katılımcı kodunuz, ölçüm zamanı, uygulama sürümü, telefon türü (iOS/Android) ve sonuç değerleri (adım sayısı, tempo, adım süreleri, düzensizlik, dengesizlik, düzenlilik). Bu değerler sağlık verisi niteliğinde olabileceği için yalnızca açık rızanızla işlenir. Adınız, konumunuz ve ham sensör verileriniz gönderilmez.</p>
+  <p><b>Saklama ve aktarım:</b> Veriler, sunucuları yurt dışında bulunabilen Google LLC hizmetleri (Google E-Tablolar) üzerinde, yalnızca veri sorumlusunun erişebileceği bir tabloda saklanır. Saklama süresi: ${esc(SHARE.retention)}; sonrasında silinir.</p>
+  <p><b>Haklarınız (KVKK md. 11):</b> verilerinizin işlenip işlenmediğini öğrenme, düzeltilmesini ya da silinmesini isteme ve rızanızı dilediğiniz zaman geri alma hakkınız vardır. Bunun için katılımcı kodunuzla birlikte ${esc(SHARE.contact)} adresine yazmanız yeterlidir.</p>
+  <p><b>Gönüllülük:</b> Paylaşım tamamen isteğe bağlıdır; paylaşmamanız uygulamayı kullanmanızı etkilemez. Metin sürümü: ${esc(SHARE.consentVersion)}.</p>`;
+}
+function setupShare(r, meta) {
+  const card = $("shareCard");
+  const can = SHARE_ON && !meta.demo && r.ok && participantId();
+  card.classList.toggle("hidden", !can);
+  if (!can) return;
+  $("pid").textContent = participantId();
+  $("kvkk").innerHTML = kvkkHtml();
+  const sent = store.get().find(h => h.date === meta.date)?.sent;
+  $("consent").checked = false; $("consent").disabled = !!sent;
+  $("sendBtn").disabled = true; $("sendBtn").textContent = sent ? "Gönderildi" : "Sonucu gönder";
+  $("sendSt").className = "st" + (sent ? " ok" : ""); $("sendSt").textContent = sent ? "Bu ölçüm araştırma ekibine gönderildi. Teşekkürler." : "";
+  $("consent").onchange = () => { $("sendBtn").disabled = !$("consent").checked; };
+  $("sendBtn").onclick = async () => {
+    if (!$("consent").checked) return;
+    const f = r.walking_features || {};
+    const payload = {
+      riza: true, riza_surum: SHARE.consentVersion, katilimci: participantId(), olcum_zamani: meta.date, surum: VERSION,
+      platform: IS_IOS ? "ios" : /Android/i.test(navigator.userAgent) ? "android" : "diger",
+      analiz_sn: +r.analyzed_s.toFixed(1), adim: r.step_count, tempo: +r.cadence_spm.toFixed(1), adim_sure: +r.step_time_s.toFixed(3),
+      stride_sure: +r.stride_time_s.toFixed(3), duzensizlik: +r.stride_cov_pct.toFixed(2), asimetri: +r.step_asymmetry_pct.toFixed(2),
+      duzenlilik: +r.stride_regularity.toFixed(3), simetri_orani: +(Number.isFinite(r.symmetry_ratio) ? r.symmetry_ratio : 0).toFixed(3),
+      kurtosis: +(f.kurtosis ?? 0).toFixed(2),
+    };
+    $("sendBtn").disabled = true; $("sendBtn").textContent = "Gönderiliyor…"; $("sendSt").className = "st"; $("sendSt").textContent = "";
+    try {
+      const res = await fetch(SHARE.endpoint, { method: "POST", body: JSON.stringify(payload) });   // text/plain: CORS ön isteği yok
+      const out = await res.json();
+      if (!out.ok) throw new Error(out.error || "bilinmeyen hata");
+      const h = store.get(); const e = h.find(x => x.date === meta.date); if (e) { e.sent = true; store.set(h); }
+      $("sendBtn").textContent = "Gönderildi"; $("consent").disabled = true;
+      $("sendSt").className = "st ok"; $("sendSt").textContent = "Bu ölçüm araştırma ekibine gönderildi. Teşekkürler.";
+    } catch (e) {
+      $("sendBtn").disabled = false; $("sendBtn").textContent = "Tekrar dene";
+      $("sendSt").className = "st err"; $("sendSt").textContent = `Gönderilemedi (${e.message}). İnternet bağlantınızı kontrol edip tekrar deneyin; ölçümünüz telefonunuzda kayıtlı.`;
+    }
+  };
+}
+
 /* ---------------- rapor ve paylaşım ---------------- */
 $("report").addEventListener("click", () => { const d = $("result").querySelector("details"), o = d.open; d.open = true; window.print(); d.open = o; });
 async function shareFile(name, text, type = "text/csv") {
@@ -694,6 +787,7 @@ function demoSamples(seed = 7) {
 }
 $("demo").addEventListener("click", () => render(demoSamples(), { tag: "", date: new Date().toISOString(), demo: true, save: false }));
 $("verHome").textContent = `Sürüm ${VERSION}.`;
+if (SHARE_ON) $("privacyNote").textContent = "Ölçümler bu cihazda saklanır. Yalnızca siz onay verirseniz sonuç değerleri araştırma ekibine gönderilir.";
 if (Q.has("demo")) $("demo").click();
 </script>
 </body>
