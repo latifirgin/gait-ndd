@@ -81,5 +81,48 @@
   "p_acc": 0.004975124378109453,
   "p_f1": 0.004975124378109453,
   "n_perm": 200
+ },
+ "mondrian": {
+  "coverage": 0.9301587301587302,
+  "mean_size": 2.6,
+  "single_share": 0.046031746031746035,
+  "by_class": {
+   "kapsama": {
+    "Kontrol": 0.938,
+    "Parkinson": 0.927,
+    "Huntington": 0.932,
+    "ALS": 0.923
+   },
+   "ort_kume": {
+    "Kontrol": 2.525,
+    "Parkinson": 2.707,
+    "Huntington": 2.416,
+    "ALS": 2.838
+   }
+  }
+ },
+ "hierarchical": {
+  "flat": {
+   "accuracy": 0.7015873015873015,
+   "macro_f1": 0.6971339119398339
+  },
+  "hier": {
+   "accuracy": 0.6841269841269841,
+   "macro_f1": 0.6795847015731183
+  },
+  "diff_mean": -0.017549210366715508,
+  "diff_std": 0.015883947082430565,
+  "wins": 2,
+  "n_rep": 10,
+  "screening": {
+   "auc": 0.9175531914893618,
+   "sensitivity": 0.9148936170212767,
+   "specificity": 0.725
+  },
+  "screening_std": {
+   "auc": 0.01915796346185666,
+   "sensitivity": 0.022427501135945986,
+   "specificity": 0.05270462766947299
+  }
  }
 }

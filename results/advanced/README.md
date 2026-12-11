@@ -55,3 +55,25 @@ Denek bazlı çapraz-conformal (LAC skoru), hedef kapsama %90, 10 tekrar × 5 ka
 
 Yorum: 63 denekle %90 güvence ancak geniş kümelerle verilebiliyor. Bu bir zayıflık değil, verinin gerçek belirsizliğinin
 dürüst ölçüsü; tek tahmin veren bir model aynı belirsizliği gizler. Grafik: `conformal_sizes.png`.
+
+## 5. Sınıf koşullu (Mondrian) conformal
+
+Genel conformal Parkinson'da kapsamayı %81'de bırakıyordu. Her sınıf için ayrı eşik kullanınca:
+
+| | Kontrol | Parkinson | Huntington | ALS | Genel |
+|---|---|---|---|---|---|
+| Kapsama | %93.8 | **%92.7** | %93.2 | %92.3 | %93.0 |
+| Ort. küme | 2.52 | 2.71 | 2.42 | 2.84 | 2.60 |
+
+Bütün sınıflar hedefin (%90) üstünde. Bedeli: ortalama küme 2,41 → 2.60, tek etiketli karar %14 → %5.
+Her sınıfta yalnızca ~10–16 kalibrasyon deneği olduğundan eşikler kaba; daha fazla denekle kümeler daralır.
+
+## 6. Hiyerarşik model ve tarama performansı
+
+Önce "sağlıklı mı, hasta mı?", sonra "hangi hastalık?" (10 eşleştirilmiş tekrar):
+
+- 4 sınıflı sonuç **iyileşmedi**: Macro-F1 0.680 (düz 0.697), fark -0.018 ± 0.016, 2/10 tekrarda iyileşme.
+- **Tarama (sağlıklı vs herhangi bir nörodejeneratif hastalık):** ROC-AUC **0.918 ± 0.019**,
+  duyarlılık **%91.5**, özgüllük %72.5 (eşik 0,5).
+  Yani model hastaların büyük çoğunluğunu yakalıyor ama sağlıklıların ~dörtte birini de "hasta" diye işaretliyor;
+  tarama aracında kabul edilebilir yön (kaçırmak yerine fazladan yönlendirme), ama eşik klinik amaca göre ayarlanmalı.

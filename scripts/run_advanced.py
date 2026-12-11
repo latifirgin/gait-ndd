@@ -4,6 +4,8 @@
   2  stats        Tekrarlı denek bazlı CV, bootstrap %95 GA, permütasyon testi
   3  nonlinear    DFA-α + Sample Entropy eklenince ne değişiyor (eşleştirilmiş tekrarlı CV)
   4  conformal    Denek bazlı çapraz-conformal tahmin kümeleri (hedef kapsama %90)
+  5  mondrian     Sınıf koşullu conformal (kapsama garantisi her sınıf için ayrı)
+  6  hierarchical Önce sağlıklı/hasta, sonra hangi hastalık; düz modelle eşleştirilmiş karşılaştırma + tarama metrikleri
 
 Tümü aynı RF ayarlarıyla (iç içe CV'de fold'ların çoğunda seçilen) çalışır → karşılaştırmalar adil.
 Kullanım: python scripts/run_advanced.py [leakage stats nonlinear conformal] [--perms 200]
@@ -310,6 +312,88 @@ def exp_conformal(feats, cols, alpha=0.10, n_rep=10):
                 top_pairs=sets.to_dict(), by_class=by_class.round(3).to_dict())
 
 
+# --------------------------------------------------------------------------- 5. sınıf koşullu conformal
+def exp_mondrian(feats, cols, alpha=0.10, n_rep=10):
+    """Mondrian (sınıf koşullu) çapraz-conformal: her sınıf için ayrı eşik q_k → kapsama garantisi
+    sınıf BAŞINA sağlanır (genel garanti Parkinson'u %81'de bırakmıştı). Bedeli: daha geniş kümeler."""
+    X, y, g = feats[cols].to_numpy(float), feats["label"].to_numpy(int), feats["subject_id"].to_numpy(str)
+    recs = []
+    for seed in range(n_rep):
+        for tr, te in sgkf_splits(y, g, seed):
+            Pin = np.zeros((len(tr), K))
+            for itr, ite in sgkf_splits(y[tr], g[tr], seed + 100):
+                Pin[ite] = rf(seed).fit(X[tr][itr], y[tr][itr]).predict_proba(X[tr][ite])
+            _, ycal, Pcal = subject_probs(g[tr], y[tr], Pin)
+            q = np.ones(K)
+            for k in range(K):
+                s = 1 - Pcal[ycal == k, k]
+                n = len(s)
+                if n:
+                    lvl = np.ceil((n + 1) * (1 - alpha)) / n
+                    q[k] = 1.0 if lvl > 1 else np.quantile(s, lvl, method="higher")
+            Pte = rf(seed).fit(X[tr], y[tr]).predict_proba(X[te])
+            sid, yte, Ps = subject_probs(g[te], y[te], Pte)
+            for i in range(len(yte)):
+                S = [k for k in range(K) if 1 - Ps[i, k] <= q[k]]
+                recs.append(dict(seed=seed, subject=sid[i], y=int(yte[i]), size=len(S), covered=int(yte[i]) in S))
+    df = pd.DataFrame(recs)
+    df.to_csv(OUT / "mondrian_sets.csv", index=False)
+    by = df.groupby("y").agg(kapsama=("covered", "mean"), ort_kume=("size", "mean"))
+    by.index = [CLASSES[i] for i in by.index]
+    print(f"Mondrian: genel kapsama %{100 * df.covered.mean():.1f}, ort. küme {df['size'].mean():.2f}, tek etiketli %{100 * (df['size'] == 1).mean():.0f}")
+    print(by.round(3).to_string())
+    return dict(coverage=df.covered.mean(), mean_size=df["size"].mean(), single_share=(df["size"] == 1).mean(),
+                by_class=by.round(3).to_dict())
+
+
+# --------------------------------------------------------------------------- 6. hiyerarşik model
+def exp_hierarchical(feats, cols, n_rep=10):
+    """1. aşama: sağlıklı mı, hasta mı? 2. aşama (yalnızca hasta pencerelerle eğitilir): hangi hastalık?
+    P(Kontrol) = p1(sağlıklı);  P(hastalık k) = p1(hasta) · p2(k).  Düz 4 sınıflı RF ile AYNI bölmelerde karşılaştırılır."""
+    from sklearn.metrics import roc_auc_score
+    X, y, g = feats[cols].to_numpy(float), feats["label"].to_numpy(int), feats["subject_id"].to_numpy(str)
+    rows, screen = [], []
+    for seed in range(n_rep):
+        sp = sgkf_splits(y, g, seed)
+        Pflat = cv_oof(X, y, g, sp, seed)
+        Ph = np.zeros((len(y), K))
+        for tr, te in sp:
+            yb = (y[tr] > 0).astype(int)
+            m1 = rf(seed).fit(X[tr], yb)
+            p1 = m1.predict_proba(X[te])[:, 1]
+            dis = tr[y[tr] > 0]
+            m2 = rf(seed).fit(X[dis], y[dis])
+            p2 = np.zeros((len(te), K - 1))
+            p2[:, m2.classes_ - 1] = m2.predict_proba(X[te])
+            Ph[te, 0] = 1 - p1
+            Ph[te, 1:] = p1[:, None] * p2
+        for name, P in (("düz", Pflat), ("hiyerarşik", Ph)):
+            _, ys, Ps = subject_probs(g, y, P)
+            acc, f1 = scores(ys, Ps)
+            rows.append(dict(seed=seed, model=name, accuracy=acc, macro_f1=f1))
+        # tarama (sağlıklı vs hasta) performansı – hiyerarşik modelin 1. aşaması
+        _, ys, Ps = subject_probs(g, y, Ph)
+        sick = (ys > 0).astype(int)
+        p_sick = 1 - Ps[:, 0]
+        pred = (p_sick >= 0.5).astype(int)
+        screen.append(dict(seed=seed, auc=roc_auc_score(sick, p_sick),
+                           sensitivity=(pred[sick == 1] == 1).mean(), specificity=(pred[sick == 0] == 0).mean()))
+    df, sc = pd.DataFrame(rows), pd.DataFrame(screen)
+    df.to_csv(OUT / "hierarchical_cv.csv", index=False)
+    sc.to_csv(OUT / "screening_cv.csv", index=False)
+    piv = df.pivot(index="seed", columns="model", values="macro_f1")
+    diff = piv["hiyerarşik"] - piv["düz"]
+    summ = df.groupby("model")[["accuracy", "macro_f1"]].agg(["mean", "std"]).round(3)
+    print(summ.to_string())
+    print(f"ΔMacro-F1 (hiyerarşik − düz): {diff.mean():+.3f} ± {diff.std():.3f}; {(diff > 0).sum()}/{n_rep} tekrarda iyileşme")
+    print("Tarama (sağlıklı vs herhangi bir hastalık):", sc.mean(numeric_only=True).drop("seed").round(3).to_dict())
+    return dict(flat=df[df.model == "düz"][["accuracy", "macro_f1"]].mean().to_dict(),
+                hier=df[df.model == "hiyerarşik"][["accuracy", "macro_f1"]].mean().to_dict(),
+                diff_mean=diff.mean(), diff_std=diff.std(), wins=int((diff > 0).sum()), n_rep=n_rep,
+                screening=sc.mean(numeric_only=True).drop("seed").to_dict(),
+                screening_std=sc.std(numeric_only=True).drop("seed").to_dict())
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("which", nargs="*", default=["leakage", "stats", "nonlinear", "conformal"])
@@ -330,6 +414,10 @@ def main():
             summary[w] = exp_nonlinear(feats, cols)
         elif w == "conformal":
             summary[w] = exp_conformal(feats, cols)
+        elif w == "mondrian":
+            summary[w] = exp_mondrian(feats, cols)
+        elif w == "hierarchical":
+            summary[w] = exp_hierarchical(feats, cols)
         print(f"({time.time() - t:.0f} s)")
         summary_path.write_text(json.dumps(summary, indent=1, ensure_ascii=False, default=float))
 
