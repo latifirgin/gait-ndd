@@ -84,7 +84,7 @@ def exp_leakage(feats, cols):
     X, y, g = feats[cols].to_numpy(float), feats["label"].to_numpy(int), feats["subject_id"].to_numpy(str)
     rows = []
     for seed in range(5):
-        leaky = list(StratifiedKFold(5, shuffle=True, random_state=seed).split(X, y))
+        leaky = list(StratifiedKFold(5, shuffle=True, random_state=seed).split(X, y))  # sizinti-deneyi: bilerek sızıntılı
         P = cv_oof(X, y, g, leaky, seed)
         acc, f1 = scores(y, P)
         rows.append(dict(seed=seed, yontem="Pencere bazlı (sızıntılı)", duzey="pencere", accuracy=acc, macro_f1=f1))
@@ -102,7 +102,7 @@ def exp_leakage(feats, cols):
     print(summ.to_string())
 
     # sızıntı mekanizması: sızıntılı bölmede test penceresinin aynı deneği eğitimde ne sıklıkla var?
-    leaky = list(StratifiedKFold(5, shuffle=True, random_state=0).split(X, y))
+    leaky = list(StratifiedKFold(5, shuffle=True, random_state=0).split(X, y))  # sizinti-deneyi: bilerek sızıntılı
     share = np.mean([np.isin(g[te], g[tr]).mean() for tr, te in leaky])
     print(f"Sızıntılı bölmede test pencerelerinin %{100 * share:.0f}'ünün deneği eğitimde de var.")
 
@@ -239,12 +239,15 @@ def exp_nonlinear(feats, cols, n_rep=10):
         data = [nl.join(lab).query("label == @i")[key].dropna() for i in range(K)]
         bp = ax.boxplot(data, tick_labels=CLASSES, patch_artist=True, widths=0.55)
         for patch, c in zip(bp["boxes"], ["#4C9A6A", "#C9822B", "#8E5EA2", "#C44E52"]):
-            patch.set_facecolor(c); patch.set_alpha(.55)
+            patch.set_facecolor(c)
+            patch.set_alpha(.55)
         ax.set_title(ttl)
         for sp_ in ("top", "right"):
             ax.spines[sp_].set_visible(False)
-    axes[0].axhline(1.0, ls=":", color="#5E6E72", lw=1); axes[0].axhline(0.5, ls=":", color="#5E6E72", lw=1)
-    axes[0].text(4.45, 1.0, "1/f", va="center", fontsize=8, color="#5E6E72"); axes[0].text(4.45, 0.5, "rastgele", va="center", fontsize=8, color="#5E6E72")
+    axes[0].axhline(1.0, ls=":", color="#5E6E72", lw=1)
+    axes[0].axhline(0.5, ls=":", color="#5E6E72", lw=1)
+    axes[0].text(4.45, 1.0, "1/f", va="center", fontsize=8, color="#5E6E72")
+    axes[0].text(4.45, 0.5, "rastgele", va="center", fontsize=8, color="#5E6E72")
     fig.tight_layout()
     fig.savefig(OUT / "nonlinear_by_class.png", dpi=200)
     plt.close(fig)
@@ -285,7 +288,8 @@ def exp_conformal(feats, cols, alpha=0.10, n_rep=10):
     by_class.index = [CLASSES[i] for i in by_class.index]
     sets = df[df["size"] == 2]["set"].map(lambda s: " + ".join(CLASSES[k] for k in s)).value_counts().head(5)
     print(f"Hedef kapsama %{100 * (1 - alpha):.0f} → gerçekleşen %{100 * cov:.1f}; ort. küme {size:.2f}; tek etiketli %{100 * single:.0f} (doğruluk %{100 * single_acc:.0f})")
-    print(by_class.round(3).to_string()); print("En sık iki etiketli kümeler:\n", sets.to_string())
+    print(by_class.round(3).to_string())
+    print("En sık iki etiketli kümeler:\n", sets.to_string())
     by_class.round(3).to_csv(OUT / "conformal_by_class.csv")
 
     fig, ax = plt.subplots(figsize=(6.5, 3.6))
@@ -316,11 +320,16 @@ def main():
     summary_path = OUT / "summary.json"
     summary = json.loads(summary_path.read_text()) if summary_path.exists() else {}
     for w in a.which:
-        t = time.time(); print(f"\n=== {w} ===")
-        if w == "leakage": summary[w] = exp_leakage(feats, cols)
-        elif w == "stats": summary[w] = exp_stats(feats, cols, n_perm=a.perms)
-        elif w == "nonlinear": summary[w] = exp_nonlinear(feats, cols)
-        elif w == "conformal": summary[w] = exp_conformal(feats, cols)
+        t = time.time()
+        print(f"\n=== {w} ===")
+        if w == "leakage":
+            summary[w] = exp_leakage(feats, cols)
+        elif w == "stats":
+            summary[w] = exp_stats(feats, cols, n_perm=a.perms)
+        elif w == "nonlinear":
+            summary[w] = exp_nonlinear(feats, cols)
+        elif w == "conformal":
+            summary[w] = exp_conformal(feats, cols)
         print(f"({time.time() - t:.0f} s)")
         summary_path.write_text(json.dumps(summary, indent=1, ensure_ascii=False, default=float))
 

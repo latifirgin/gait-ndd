@@ -8,9 +8,8 @@ import argparse
 import json
 import os
 import sys
-from pathlib import Path
-
 import warnings
+from pathlib import Path
 
 import pandas as pd
 
@@ -23,7 +22,12 @@ from gait.evaluation.metrics import evaluate_cv, save_metrics_csv  # noqa: E402
 from gait.evaluation.splits import load_folds  # noqa: E402
 from gait.features.build import validate_feature_table  # noqa: E402
 from gait.models.classical import (  # noqa: E402
-    MODEL_NAMES, consensus_params, feature_columns, feature_importance, fit_final_model, run_cv,
+    MODEL_NAMES,
+    consensus_params,
+    feature_columns,
+    feature_importance,
+    fit_final_model,
+    run_cv,
 )
 from gait.utils import load_config, resolve  # noqa: E402
 

@@ -22,6 +22,7 @@ jobs:
       - name: Testler
         run: pytest -q
       - name: Sabit sayı / rastgele bölme taraması
+        # "sizinti-deneyi" işaretli satırlar: sızıntının etkisini ÖLÇMEK için bilerek rastgele bölme (scripts/run_advanced.py)
         run: |
-          if grep -rnE "train_test_split|KFold\(|cross_val_score\(.*cv=[0-9]" src scripts app | grep -v "StratifiedGroupKFold"; then
+          if grep -rnE "train_test_split|KFold\(|cross_val_score\(.*cv=[0-9]" src scripts app | grep -v "StratifiedGroupKFold" | grep -v "sizinti-deneyi"; then
             echo "::error::Rastgele bölme tespit edildi. Yalnızca folds.csv + iter_folds kullanın."; exit 1; fi

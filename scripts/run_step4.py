@@ -23,7 +23,11 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from gait.evaluation.metrics import (  # noqa: E402
-    evaluate_cv, plot_confusion_matrix, plot_roc_curves, pooled_predictions, save_metrics_csv,
+    evaluate_cv,
+    plot_confusion_matrix,
+    plot_roc_curves,
+    pooled_predictions,
+    save_metrics_csv,
 )
 from gait.evaluation.splits import iter_folds, load_folds  # noqa: E402
 from gait.utils import load_config, resolve  # noqa: E402

@@ -5,7 +5,8 @@ from gait.features.nonlinear import dfa_alpha, sample_entropy
 
 def _pink(n, rng):
     # 1/f gürültü (spektral yöntem)
-    f = np.fft.rfftfreq(n); f[0] = f[1]
+    f = np.fft.rfftfreq(n)
+    f[0] = f[1]
     spec = (rng.normal(size=len(f)) + 1j * rng.normal(size=len(f))) / np.sqrt(f)
     return np.fft.irfft(spec, n)
 

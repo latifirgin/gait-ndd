@@ -150,6 +150,7 @@ def test_make_windows_never_cross_subjects(cfg, small_steps):
 def test_sensor_failure_subject_is_dropped_not_crash(cfg):
     """hunt20 gibi: bir ayağın adım süresi kayıt boyunca donmuş/imkânsız → denek atılır, hattı çökertmez."""
     import pandas as pd
+
     from gait.preprocessing.cleaning import clean_all
     d = cfg["data"]
     rng = np.random.default_rng(0)
