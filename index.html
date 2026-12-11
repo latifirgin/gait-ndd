@@ -143,6 +143,35 @@
   #overlay .hold { position:absolute; bottom:calc(env(safe-area-inset-bottom) + 80px); width:64px; height:64px; border-radius:50%; border:3px solid #2C3B40; }
   #overlay .hold.on { border-color:#E07A6F; transition:border-color 2s linear; }
 
+
+  /* profil: ritim / düzen / denge */
+  .profile { margin-top:22px; border-top:1px solid var(--rule); }
+  .prow { padding:16px 0; border-bottom:1px solid var(--rule); }
+  .prow .hd { display:flex; justify-content:space-between; align-items:baseline; gap:12px; }
+  .prow .q { font-size:15px; color:var(--mute); }
+  .prow .w { font-size:24px; font-weight:700; line-height:1.15; }
+  .prow .w.good { color:var(--a); } .prow .w.warn { color:#8A5B07; } .prow .w.bad { color:var(--bad); }
+  @media (prefers-color-scheme: dark) { .prow .w.warn { color:#E8B657; } }
+  .prow .num { font-size:15px; font-weight:700; color:var(--mute); white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .prow .say { margin-top:6px; }
+  .prow details { margin-top:6px; } .prow summary { min-height:36px; font-size:15px; }
+  .prow details p { font-size:15px; color:var(--mute); margin-top:2px; }
+  .summary { font-size:19px; margin-top:14px; max-width:38ch; }
+
+  /* yürüyüş imzası (Poincaré) */
+  .sig-wrap { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; margin-top:12px; }
+  .poin { width:100%; max-width:360px; aspect-ratio:1; display:block; margin:0 auto; }
+  .poin .ax { stroke:var(--rule); stroke-width:1; } .poin .diag { stroke:var(--rule); stroke-dasharray:4 4; }
+  .poin .zone { fill:var(--good-bg); stroke:var(--a); stroke-dasharray:5 4; stroke-width:1.2; opacity:.9; }
+  .poin .pt { fill:var(--b); opacity:.75; } .poin .pt.l { fill:var(--a); }
+  .poin text { font:12px "Atkinson", sans-serif; fill:var(--mute); }
+  .explain { font-size:16px; }
+  .pair { margin-top:8px; }
+  .pair .cap { font-size:13.5px; color:var(--mute); margin-top:-2px; }
+  .pair .fence { height:70px; margin:10px 0 4px; }
+  ul.next { padding-left:20px; margin:8px 0 0; } ul.next li { margin:8px 0; }
+  .sub2 { font-size:15px; color:var(--mute); margin-top:4px; max-width:40ch; }
+
   /* PDF rapor */
   .print-only { display:none; }
   @media print {
@@ -151,7 +180,7 @@
     body { font-size:12pt; background:#fff; } main { max-width:none; padding:0; }
     .bar, .btn, .row-actions, #home, #history, summary { display:none !important; }
     .print-only { display:block; margin-bottom:6mm; }
-    .metric, .big, .fence { break-inside:avoid; }
+    .metric, .big, .fence, .prow, .poin, .sig-wrap { break-inside:avoid; } .prow details > p { display:block; } .poin { max-width:60mm; }
     body { font-size:11pt; } .fence { height:80px; margin:10px 0 4px; } h2 { margin-top:16px; } .metric { padding:8px 0; }
     .foot { margin-top:12px; padding-top:8px; } canvas { height:80px; } details:not([open]) { display:none; }
   }
@@ -214,14 +243,32 @@
     <div id="resBody">
       <svg class="fence" id="resFence" viewBox="0 0 520 120" preserveAspectRatio="none" role="img" aria-label="Adım ritmi: her çizgi bir adım"></svg>
       <div class="legend"><span><i style="background:var(--a)"></i>tek adımlar</span><span><i style="background:var(--b)"></i>çift adımlar</span><span>çizgi boyu adım süresini gösterir</span></div>
-      <p class="verdict" id="verdict"></p>
-
-      <div class="big" id="big"></div>
+      <p class="summary" id="summary"></p>
       <div id="warns"></div>
 
-      <h2>Değerlendirme</h2>
-      <div id="metrics"></div>
+      <div class="profile" id="profile"></div>
 
+      <h2>Yürüyüş imzanız</h2>
+      <p class="sub2">Her nokta bir adımın süresini (yatay) bir sonraki adımın süresiyle (dikey) eşleştirir. Düzenli yürüyüşte noktalar yeşil alanda sıkı bir küme oluşturur.</p>
+      <div class="sig-wrap">
+        <svg class="poin" id="poin" viewBox="0 0 300 300" role="img" aria-label="Yürüyüş imzası grafiği"></svg>
+        <p class="explain" id="poinTxt"></p>
+      </div>
+
+      <h2>Ritminiz ve düzenli bir yürüyüş</h2>
+      <div class="pair">
+        <svg class="fence" id="fenceYou" viewBox="0 0 520 120" preserveAspectRatio="none" aria-hidden="true"></svg>
+        <p class="cap">Sizin son 30 adımınız</p>
+        <svg class="fence" id="fenceRef" viewBox="0 0 520 120" preserveAspectRatio="none" aria-hidden="true"></svg>
+        <p class="cap">Örnek: düzenli, dengeli bir yürüyüş (%2 değişkenlik)</p>
+      </div>
+
+      <h2>Ne yapmalı?</h2>
+      <ul class="next" id="next"></ul>
+
+      <h2>Ayrıntılı ölçümler</h2>
+      <div class="big" id="big"></div>
+      <div id="metrics"></div>
       <p class="small mute" id="techVals" style="margin-top:14px"></p>
       <details>
         <summary>Ham sinyali göster</summary>
@@ -262,7 +309,7 @@ const Q = new URLSearchParams(location.search);
 const TEST = Q.has("test");
 const COUNTDOWN = TEST ? 1 : 10;
 const NS = "http://www.w3.org/2000/svg";
-const VERSION = "v0.6";
+const VERSION = "v0.7";
 const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const HELP = IS_IOS
   ? { browser: "iPhone'da Safari ile açın.", perm: "Ayarlar › Safari › Hareket ve Yönlendirme Erişimi'ni açın, sonra sayfayı yenileyin.",
@@ -450,7 +497,19 @@ function render(raw, meta) {
 
   const iv = []; for (let i = 1; i < r.step_times.length; i++) { const d = r.step_times[i] - r.step_times[i - 1]; if (d >= 0.25 && d <= 1.5) iv.push(d); }
   drawFence($("resFence"), iv.slice(0, 60));
-  $("verdict").textContent = verdictText(r);
+  const rows = profileRows(r, iv);
+  $("summary").textContent = summaryText(rows);
+  $("profile").innerHTML = rows.map(x => `<div class="prow"><div class="q">${x.q}</div>
+      <div class="hd"><span class="w ${x.st[0]}">${x.st[1]}</span><span class="num">${x.num}</span></div>
+      <p class="say">${x.say}</p>
+      <details><summary>Neden önemli?</summary><p>${WHY[x.id]}</p></details></div>`).join("");
+  const pc = drawPoincare($("poin"), iv);
+  $("poinTxt").textContent = poincareText(pc, r);
+  drawFence($("fenceYou"), iv.slice(-30));
+  (() => { let q = 5; const rnd = () => ((q = (q * 1664525 + 1013904223) % 4294967296) / 4294967296);
+    const g = () => Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(2 * Math.PI * rnd());
+    drawFence($("fenceRef"), Array.from({ length: 30 }, () => r.step_time_s * (1 + 0.02 * g()))); })();
+  $("next").innerHTML = nextSteps(rows, r).map(t => `<li>${esc(t)}</li>`).join("");
   $("big").innerHTML = [[r.step_count, 0, "adım"], [r.cadence_spm, 0, "adım/dk"], [r.stride_time_s, 2, "sn, adım çifti"]]
     .map(([v, d, u]) => `<div><div class="n">${fmt(v, d)}</div><div class="u">${u}</div></div>`).join("");
   $("warns").innerHTML = r.warnings.map(w => `<div class="notice warn">${esc(w)}</div>`).join("");
@@ -491,6 +550,82 @@ function drawSignal({ signal, peaks }) {
   g.strokeStyle = css.getPropertyValue("--rule"); g.lineWidth = 2; g.beginPath(); g.moveTo(0, H / 2); g.lineTo(W, H / 2); g.stroke();
   g.strokeStyle = css.getPropertyValue("--b"); g.lineWidth = 2.5; g.beginPath(); s.forEach((v, i) => (i ? g.lineTo(X(i), Y(v)) : g.moveTo(X(i), Y(v)))); g.stroke();
   g.fillStyle = css.getPropertyValue("--a"); for (const p of peaks) if (p < n) { g.beginPath(); g.arc(X(p), Y(s[p]), 6, 0, 7); g.fill(); }
+}
+
+
+/* ---------------- anlaşılır yorum ---------------- */
+const WHY = {
+  rhythm: "Tempo, yürüyüş hızının ve genel hareket kapasitesinin dolaylı bir göstergesidir. Yaşla, yorgunlukla ve bazı hastalıklarda düşebilir; tedavi ya da egzersizle artması olumlu bir işarettir.",
+  order: "Sağlıklı bir sinir sistemi adımları neredeyse bir metronom gibi zamanlar. Adımdan adıma değişkenliğin artması, yaşlılarda düşme riskiyle ve Parkinson, Huntington gibi hareket bozukluklarıyla ilişkilendirilmiştir. Tek bir ölçüm tanı koymaz; aynı kişide zaman içindeki değişim daha anlamlıdır.",
+  balance: "İki bacağın adım sürelerinin farklı olması ağrı, kas zayıflığı, eklem sorunu, inme sonrası iyileşme süreci ya da ayakkabı gibi pek çok nedenden kaynaklanabilir. Telefon tek cepte durduğu için çok küçük farklar ölçüm kaynaklı olabilir.",
+};
+function sideStats(steps) {
+  const a = steps.filter((_, i) => i % 2 === 0), b = steps.filter((_, i) => i % 2 === 1);
+  return { a: Gait.mean(a), b: Gait.mean(b) };
+}
+function profileRows(r, steps) {
+  const cad = r.cadence_spm, cov = r.stride_cov_pct, asym = r.step_asymmetry_pct;
+  const sd_ms = 1000 * r.stride_time_s * cov / 100;
+  const { a, b } = sideStats(steps), diff_ms = Math.abs(a - b) * 1000;
+  const rhythm = cad < 85 ? ["bad", "Yavaş"] : cad < 95 ? ["warn", "Biraz yavaş"] : cad <= 130 ? ["good", "Normal"] : ["warn", "Hızlı"];
+  const order = cov <= 3 ? ["good", "Düzenli"] : cov <= 5 ? ["warn", "Biraz değişken"] : ["bad", "Değişken"];
+  const bal = asym <= 4 ? ["good", "Dengeli"] : asym <= 8 ? ["warn", "Hafif fark var"] : ["bad", "Belirgin fark var"];
+  return [
+    { id: "rhythm", q: "Ne hızda yürüyorsunuz?", st: rhythm, num: `${fmt(cad, 0)} adım/dk`,
+      say: `Dakikada ${fmt(cad, 0)} adım atıyorsunuz; her adımınız ortalama ${fmt(r.step_time_s, 2)} saniye sürüyor. Rahat yürüyüşte yetişkinlerde tipik aralık 95–130 adım/dk.` },
+    { id: "order", q: "Adımlarınız birbirine benziyor mu?", st: order, num: pct(cov),
+      say: `Bir adım çiftiniz ortalama ${fmt(r.stride_time_s, 2)} saniye ve bu süre adımdan adıma yaklaşık ±${fmt(sd_ms, 0)} milisaniye oynuyor. ` +
+           (order[0] === "good" ? "Bu, sağlıklı yetişkinlerde görülen düzen aralığında." : "Sağlıklı yetişkinlerde bu oynama genellikle daha az (%3'ün altında).") },
+    { id: "balance", q: "İki tarafınız eşit mi?", st: bal, num: pct(asym),
+      say: `Tek ve çift adımlarınız arasında ortalama ${fmt(diff_ms, 0)} milisaniye fark var. ` +
+           (bal[0] === "good" ? "İki taraf neredeyse aynı zamanlamayla adım atıyor." : "Bir bacak diğerinden belirgin şekilde farklı zamanlamayla adım atıyor olabilir.") },
+  ];
+}
+function summaryText(rows) {
+  const bad = rows.filter(x => x.st[0] !== "good");
+  if (!bad.length) return "Yürüyüşünüz normal tempoda, düzenli ve dengeli görünüyor.";
+  const names = { rhythm: "temponuz normalin dışında", order: "adım süreleriniz beklenenden değişken", balance: "iki tarafınız arasında zamanlama farkı var" };
+  const list = bad.map(x => names[x.id]);
+  const s = list.length === 1 ? list[0] : list.slice(0, -1).join(", ") + " ve " + list[list.length - 1];
+  return s.charAt(0).toLocaleUpperCase("tr-TR") + s.slice(1) + ". Ayrıntılar aşağıda.";
+}
+function nextSteps(rows, r) {
+  const any = rows.some(x => x.st[0] !== "good"), severe = rows.some(x => x.st[0] === "bad");
+  const out = [];
+  if (r.warnings.length || r.stride_regularity < 0.5) out.push("Ölçüm koşulları ideal değildi. Düz ve en az 15–20 metrelik bir yolda, dönüşleri yavaş yaparak tekrar ölçün.");
+  if (!any) out.push("Gidişatı izlemek için aynı koşullarda (aynı yol, aynı ayakkabı, günün benzer saati) haftada bir ölçün.");
+  if (any) out.push("Sonucu doğrulamak için bugün bir ölçüm daha yapın; tek bir ölçüm yorgunluk, ayakkabı ya da zeminden etkilenebilir.");
+  if (severe) out.push("Tekrar ölçümde de aynı sonucu alırsanız, \"Rapor olarak kaydet\" ile PDF'i bir fizyoterapist ya da hekimle paylaşın.");
+  out.push("Aynı kişi adı ile ölçerseniz Geçmiş sayfasında değişimi grafik olarak görürsünüz.");
+  return out;
+}
+function drawPoincare(svg, steps) {
+  const S = 300, pad = 34, m = Gait.mean(steps), lo = m * 0.65, hi = m * 1.35;
+  const X = v => pad + ((Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo)) * (S - 2 * pad);
+  const Y = v => S - pad - ((Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo)) * (S - 2 * pad);
+  const k = (S - 2 * pad) / (hi - lo), rz = 0.04 * m * k;
+  let h = `<line class="ax" x1="${pad}" y1="${S - pad}" x2="${S - pad}" y2="${S - pad}"/><line class="ax" x1="${pad}" y1="${pad}" x2="${pad}" y2="${S - pad}"/>`;
+  h += `<line class="diag" x1="${X(lo)}" y1="${Y(lo)}" x2="${X(hi)}" y2="${Y(hi)}"/>`;
+  h += `<circle class="zone" cx="${X(m)}" cy="${Y(m)}" r="${rz}"/>`;
+  for (let i = 0; i + 1 < steps.length; i++) h += `<circle class="pt${i % 2 ? "" : " l"}" cx="${X(steps[i]).toFixed(1)}" cy="${Y(steps[i + 1]).toFixed(1)}" r="4"/>`;
+  h += `<text x="${S / 2}" y="${S - 8}" text-anchor="middle">bir adımın süresi</text>`;
+  h += `<text x="12" y="${S / 2}" text-anchor="middle" transform="rotate(-90 12 ${S / 2})">sonraki adımın süresi</text>`;
+  h += `<text x="${pad + 4}" y="${S - pad - 6}">kısa</text><text x="${S - pad - 4}" y="${pad + 14}" text-anchor="end">uzun</text>`;
+  svg.innerHTML = h;
+  // yorum: SD1 (adımdan adıma), SD2 (uzun dönem), küme ayrışması (asimetri)
+  const d = [], sm = []; for (let i = 0; i + 1 < steps.length; i++) { d.push(steps[i + 1] - steps[i]); sm.push(steps[i + 1] + steps[i]); }
+  const sd1 = 100 * Gait.std(d) / Math.SQRT2 / m, sd2 = 100 * Gait.std(sm) / Math.SQRT2 / m;
+  const inZone = steps.slice(0, -1).filter((v, i) => Math.hypot(v - m, steps[i + 1] - m) <= 0.04 * m).length / Math.max(1, steps.length - 1);
+  return { sd1, sd2, inZone };
+}
+function poincareText(p, r) {
+  const share = Math.round(100 * p.inZone);
+  let t = `Adımlarınızın %${share}'i yeşil düzen alanında. `;
+  if (r.step_asymmetry_pct > 6) t += "Noktalar köşegenin iki yanında iki ayrı kümeye bölünmüş: kısa adımı uzun, uzun adımı kısa izliyor. Bu, iki bacağın farklı zamanlamayla adım attığını gösterir.";
+  else if (share >= 80) t += "Noktalar köşegen üzerinde sıkı bir küme oluşturuyor: her adımınız bir öncekine çok benziyor.";
+  else if (share >= 50) t += "Kümenin bir kısmı alanın dışına taşıyor: adımlarınız arada bir öncekinden belirgin biçimde farklı.";
+  else t += "Noktalar geniş bir alana dağılmış: adım süreleriniz adımdan adıma belirgin biçimde değişiyor.";
+  return t;
 }
 
 /* ---------------- rapor ve paylaşım ---------------- */
