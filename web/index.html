@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Adım">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#F3F5F2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141E22" media="(prefers-color-scheme: dark)">
+<meta name="description" content="Telefonla 1 dakikalık yürüyüş ölçümü: tempo, düzenlilik ve simetri. Araştırma prototipi.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="favicon.png">
+<title>Adım – Yürüyüş Ölçümü</title>
+<style>
+  @font-face { font-family:"Atkinson"; font-weight:400; font-display:swap;
+    src:url(fonts/atkinson-hyperlegible-latin-ext-400-normal.woff2) format("woff2");
+    unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1E00-1E9F,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+  @font-face { font-family:"Atkinson"; font-weight:700; font-display:swap;
+    src:url(fonts/atkinson-hyperlegible-latin-ext-700-normal.woff2) format("woff2");
+    unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1E00-1E9F,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+  @font-face { font-family:"Atkinson"; font-weight:400; font-display:swap;
+    src:url(fonts/atkinson-hyperlegible-latin-400-normal.woff2) format("woff2");
+    unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+25B2,U+25BC,U+FEFF; }
+  @font-face { font-family:"Atkinson"; font-weight:700; font-display:swap;
+    src:url(fonts/atkinson-hyperlegible-latin-700-normal.woff2) format("woff2");
+    unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+25B2,U+25BC,U+FEFF; }
+
+  :root {
+    --paper:#F3F5F2; --surface:#FFFFFF; --ink:#1B2A2F; --mute:#5E6E72; --rule:#D9E0DC;
+    --a:#0E6E64;  --b:#5B7FD6;  --a-soft:#DCEBE7; --warn:#C98A1B; --bad:#B8453B;
+    --good-bg:#DCEBE7; --warn-bg:#F7EBD3; --bad-bg:#F5DEDB;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --paper:#141E22; --surface:#1B282D; --ink:#E7EEEB; --mute:#9AAAA8; --rule:#2C3B40;
+            --a:#3FB3A3; --b:#8EA8EE; --a-soft:#1F3A38; --good-bg:#1F3A38; --warn-bg:#3A3020; --bad-bg:#3D2424; }
+  }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; background:var(--paper); color:var(--ink); }
+  body { font:17px/1.5 "Atkinson", -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing:antialiased; }
+  main { max-width:560px; margin:0 auto; padding:calc(env(safe-area-inset-top) + 20px) 22px calc(env(safe-area-inset-bottom) + 40px); }
+  .hidden { display:none !important; }
+  h1, h2, h3 { margin:0; font-weight:700; letter-spacing:-.01em; }
+  p { margin:0; }
+  .mute { color:var(--mute); }
+  .small { font-size:14px; line-height:1.45; }
+
+  .bar { display:flex; align-items:center; justify-content:space-between; min-height:44px; }
+  .brand { display:flex; align-items:center; gap:10px; font-weight:700; font-size:19px; }
+  .brand svg { width:28px; height:28px; border-radius:7px; }
+  .link { background:none; border:0; color:var(--a); font:inherit; font-weight:700; padding:10px 0; min-height:44px; cursor:pointer; }
+
+  /* ritim çiti – uygulamanın imzası */
+  .fence { display:block; width:100%; height:120px; margin:26px 0 6px; overflow:visible; }
+  .fence .l { fill:var(--a); } .fence .r { fill:var(--b); } .fence .base { fill:var(--rule); }
+  @media (prefers-reduced-motion: no-preference) {
+    #heroFence .stp { transform-box:fill-box; transform-origin:bottom; animation:step 2.2s cubic-bezier(.3,.7,.2,1) both; }
+    @keyframes step { 0% { transform:scaleY(0); opacity:0; } 30% { opacity:1; } 100% { transform:scaleY(1); } }
+  }
+
+  .hero h1 { font-size:34px; line-height:1.12; margin-top:6px; max-width:14ch; }
+  .hero p { margin-top:12px; font-size:18px; color:var(--mute); max-width:34ch; }
+
+  ol.how { list-style:none; padding:0; margin:30px 0 8px; counter-reset:s; }
+  ol.how li { counter-increment:s; display:grid; grid-template-columns:34px 1fr; gap:4px 12px; padding:14px 0; border-top:1px solid var(--rule); }
+  ol.how li::before { content:counter(s); width:28px; height:28px; border-radius:50%; background:var(--a-soft); color:var(--a);
+                      font-weight:700; font-size:15px; display:grid; place-items:center; margin-top:1px; }
+
+  fieldset { border:0; padding:0; margin:22px 0 0; min-width:0; }
+  legend, .lab { font-weight:700; font-size:15px; margin-bottom:8px; padding:0; }
+  .seg { display:grid; grid-template-columns:1fr 1fr; border:1.5px solid var(--a); border-radius:12px; overflow:hidden; }
+  .seg input { position:absolute; opacity:0; pointer-events:none; }
+  .seg label { text-align:center; padding:12px 8px; min-height:48px; font-weight:700; color:var(--a); cursor:pointer; }
+  .seg input:checked + label { background:var(--a); color:var(--paper); }
+  .seg input:focus-visible + label { outline:3px solid var(--b); outline-offset:-3px; }
+  input[type=text] { width:100%; padding:13px 14px; min-height:50px; border:1.5px solid var(--rule); border-radius:12px; background:var(--surface);
+                     color:var(--ink); font:inherit; }
+  input[type=text]:focus { outline:none; border-color:var(--a); }
+
+  .btn { display:block; width:100%; min-height:56px; border:0; border-radius:14px; background:var(--a); color:#fff; font:700 18px/1 "Atkinson", sans-serif;
+         margin-top:24px; cursor:pointer; }
+  .btn:active { filter:brightness(.92); }
+  .btn.alt { background:transparent; color:var(--a); border:1.5px solid var(--a); margin-top:12px; }
+  .btn:focus-visible, .link:focus-visible { outline:3px solid var(--b); outline-offset:3px; }
+  .row-actions { display:flex; gap:18px; justify-content:center; margin-top:14px; }
+
+  .notice { margin-top:18px; padding:14px 16px; border-radius:12px; font-size:15px; }
+  .notice.err { background:var(--bad-bg); color:var(--ink); border-left:4px solid var(--bad); }
+  .notice.warn { background:var(--warn-bg); color:var(--ink); border-left:4px solid var(--warn); }
+  .foot { margin-top:34px; padding-top:16px; border-top:1px solid var(--rule); font-size:13.5px; color:var(--mute); }
+
+  .res-head { margin-top:18px; }
+  .res-head h1 { font-size:28px; }
+  .res-head p { margin-top:4px; }
+  .legend { display:flex; flex-wrap:wrap; gap:4px 16px; font-size:13.5px; color:var(--mute); margin-top:2px; }
+  .legend i { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:6px; vertical-align:-1px; }
+  .verdict { font-size:19px; margin-top:14px; max-width:36ch; }
+
+  .big { display:grid; grid-template-columns:repeat(3, 1fr); margin-top:24px; border-top:1px solid var(--rule); border-bottom:1px solid var(--rule); }
+  .big > div { padding:14px 0; }
+  .big > div + div { padding-left:14px; border-left:1px solid var(--rule); }
+  .big .n { font-size:32px; font-weight:700; line-height:1.1; font-variant-numeric:tabular-nums; }
+  .big .u { font-size:14px; color:var(--mute); }
+
+  h2 { font-size:20px; margin-top:34px; }
+  .metric { padding:16px 0; border-bottom:1px solid var(--rule); }
+  .metric .top { display:flex; justify-content:space-between; align-items:baseline; gap:12px; }
+  .metric .name { font-weight:700; }
+  .metric .val { font-size:24px; font-weight:700; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .metric .why { font-size:14.5px; color:var(--mute); margin-top:6px; }
+  .metric .chg { font-size:14px; margin-top:4px; }
+  .scale { position:relative; height:10px; margin:12px 0 4px; display:grid; grid-template-columns:1fr 1fr 2fr; gap:3px; }
+  .scale span { border-radius:5px; } .scale span:nth-child(1){background:var(--good-bg)} .scale span:nth-child(2){background:var(--warn-bg)} .scale span:nth-child(3){background:var(--bad-bg)}
+  .scale i { position:absolute; top:-5px; width:6px; height:20px; border-radius:3px; background:var(--ink); transform:translateX(-3px); outline:2px solid var(--paper); }
+  .scale-l { position:relative; height:18px; font-size:12.5px; color:var(--mute); }
+  .scale-l span { position:absolute; transform:translateX(-50%); } .scale-l span:first-child { transform:none; } .scale-l span:last-child { transform:translateX(-100%); }
+  .dates { display:flex; justify-content:space-between; font-size:12.5px; color:var(--mute); }
+  .tag { display:inline-block; white-space:nowrap; font-size:13.5px; font-weight:700; padding:3px 10px; border-radius:999px; margin-left:8px; vertical-align:2px; }
+  .tag.good { background:var(--good-bg); color:var(--a); } .tag.warn { background:var(--warn-bg); color:#8A5B07; } .tag.bad { background:var(--bad-bg); color:var(--bad); }
+  @media (prefers-color-scheme: dark) { .tag.warn { color:#E8B657; } }
+  .up { color:var(--a); } .down { color:var(--bad); }
+  details { margin-top:22px; } summary { cursor:pointer; font-weight:700; color:var(--a); min-height:44px; display:flex; align-items:center; }
+  canvas { width:100%; height:110px; display:block; margin-top:8px; }
+
+  .spark { width:100%; height:90px; display:block; margin:10px 0 2px; }
+  .hrow { display:flex; justify-content:space-between; gap:12px; padding:14px 0; border-bottom:1px solid var(--rule); }
+  .hrow .d { font-weight:700; } .hrow .s { font-size:14.5px; color:var(--mute); }
+  .empty { padding:28px 0; color:var(--mute); }
+
+  /* kayıt ekranı */
+  #overlay { position:fixed; inset:0; background:#141E22; color:#E7EEEB; display:none; flex-direction:column; align-items:center; justify-content:center;
+             text-align:center; z-index:9; touch-action:none; user-select:none; -webkit-user-select:none; padding:24px; }
+  #overlay .dial { position:relative; width:min(78vw, 320px); aspect-ratio:1; }
+  #overlay .dial svg { width:100%; height:100%; transform:rotate(-90deg); }
+  #overlay .tick { stroke:#2C3B40; stroke-width:4; stroke-linecap:round; }
+  #overlay .tick.on { stroke:#3FB3A3; }
+  #overlay .inner { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+  #overlay .num { font-size:72px; font-weight:700; font-variant-numeric:tabular-nums; letter-spacing:-.02em; line-height:1; }
+  #overlay .lbl { font-size:20px; margin-top:10px; color:#9AAAA8; }
+  #overlay .hint { position:absolute; bottom:calc(env(safe-area-inset-bottom) + 28px); left:24px; right:24px; font-size:15px; color:#9AAAA8; }
+  #overlay .hold { position:absolute; bottom:calc(env(safe-area-inset-bottom) + 80px); width:64px; height:64px; border-radius:50%; border:3px solid #2C3B40; }
+  #overlay .hold.on { border-color:#E07A6F; transition:border-color 2s linear; }
+
+
+  /* profil: ritim / düzen / denge */
+  .profile { margin-top:22px; border-top:1px solid var(--rule); }
+  .prow { padding:16px 0; border-bottom:1px solid var(--rule); }
+  .prow .hd { display:flex; justify-content:space-between; align-items:baseline; gap:12px; }
+  .prow .q { font-size:15px; color:var(--mute); }
+  .prow .w { font-size:24px; font-weight:700; line-height:1.15; }
+  .prow .w.good { color:var(--a); } .prow .w.warn { color:#8A5B07; } .prow .w.bad { color:var(--bad); }
+  @media (prefers-color-scheme: dark) { .prow .w.warn { color:#E8B657; } }
+  .prow .num { font-size:15px; font-weight:700; color:var(--mute); white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .prow .say { margin-top:6px; }
+  .prow details { margin-top:6px; } .prow summary { min-height:36px; font-size:15px; }
+  .prow details p { font-size:15px; color:var(--mute); margin-top:2px; }
+  .summary { font-size:19px; margin-top:14px; max-width:38ch; }
+
+  /* yürüyüş imzası (Poincaré) */
+  .sig-wrap { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; margin-top:12px; }
+  .poin { width:100%; max-width:360px; aspect-ratio:1; display:block; margin:0 auto; }
+  .poin .ax { stroke:var(--rule); stroke-width:1; } .poin .diag { stroke:var(--rule); stroke-dasharray:4 4; }
+  .poin .zone { fill:var(--good-bg); stroke:var(--a); stroke-dasharray:5 4; stroke-width:1.2; opacity:.9; }
+  .poin .pt { fill:var(--b); opacity:.75; } .poin .pt.l { fill:var(--a); }
+  .poin text { font:12px "Atkinson", sans-serif; fill:var(--mute); }
+  .explain { font-size:16px; }
+  .pair { margin-top:8px; }
+  .pair .cap { font-size:13.5px; color:var(--mute); margin-top:-2px; }
+  .pair .fence { height:70px; margin:10px 0 4px; }
+  ul.next { padding-left:20px; margin:8px 0 0; } ul.next li { margin:8px 0; }
+  .sub2 { font-size:15px; color:var(--mute); margin-top:4px; max-width:40ch; }
+
+  /* araştırmaya katkı */
+  .share { margin-top:34px; padding:18px; border:1.5px solid var(--rule); border-radius:14px; background:var(--surface); }
+  .share h2 { margin-top:0; }
+  .share .code { font-size:22px; font-weight:700; letter-spacing:.04em; font-variant-numeric:tabular-nums; }
+  .share label.ck { display:grid; grid-template-columns:28px 1fr; gap:10px; align-items:start; margin-top:14px; font-size:15.5px; cursor:pointer; }
+  .share input[type=checkbox] { width:24px; height:24px; accent-color:var(--a); margin:1px 0 0; }
+  .share details p, .share details li { font-size:14.5px; color:var(--mute); }
+  .share details ul { padding-left:18px; margin:6px 0; }
+  .share .btn { margin-top:16px; } .share .btn:disabled { opacity:.45; cursor:not-allowed; }
+  .share .st { margin-top:10px; font-size:15px; } .share .st.ok { color:var(--a); } .share .st.err { color:var(--bad); }
+
+  /* PDF rapor */
+  .print-only { display:none; }
+  @media print {
+    @page { margin:16mm; }
+    :root { --paper:#fff; --ink:#111; --mute:#555; --rule:#ccc; --a:#0E6E64; --b:#5B7FD6; }
+    body { font-size:12pt; background:#fff; } main { max-width:none; padding:0; }
+    .bar, .btn, .row-actions, #home, #history, summary, .share { display:none !important; }
+    .print-only { display:block; margin-bottom:6mm; }
+    .metric, .big, .fence, .prow, .poin, .sig-wrap { break-inside:avoid; } .prow details > p { display:block; } .poin { max-width:60mm; }
+    body { font-size:11pt; } .fence { height:80px; margin:10px 0 4px; } h2 { margin-top:16px; } .metric { padding:8px 0; }
+    .foot { margin-top:12px; padding-top:8px; } canvas { height:80px; } details:not([open]) { display:none; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <div class="bar">
+    <div class="brand">
+      <svg viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" fill="#0E6E64"/><rect x="5" y="9" width="3" height="11" rx="1.5" fill="#F3F5F2"/><rect x="10.5" y="7" width="3" height="13" rx="1.5" fill="#B9CBF2"/><rect x="16" y="9.5" width="3" height="10.5" rx="1.5" fill="#F3F5F2"/><rect x="21.5" y="6.5" width="3" height="13.5" rx="1.5" fill="#B9CBF2"/></svg>
+      Adım
+    </div>
+    <button class="link" id="navBtn">Geçmiş</button>
+  </div>
+
+  <!-- ================= BAŞLANGIÇ ================= -->
+  <section id="home">
+    <div class="hero">
+      <svg class="fence" id="heroFence" viewBox="0 0 520 120" preserveAspectRatio="none" aria-hidden="true"></svg>
+      <h1>Yürüyüşünüzü bir dakikada ölçün.</h1>
+      <p>Telefon cebinizde, siz yürürken her adımı kaydeder: tempo, düzenlilik ve sol-sağ dengesi.</p>
+    </div>
+
+    <ol class="how">
+      <li><span><b>Sessiz modu kapatın.</b> <span class="mute">Başlangıç ve bitişi sesle duyuracağız.</span></span></li>
+      <li><span><b>Düz bir koridor seçin.</b> <span class="mute">En az 15–20 metre; dönüşlerde yavaşlayın.</span></span></li>
+      <li><span><b>Telefonu ön cebinize koyun.</b> <span class="mute">Başlattıktan sonra 10 saniyeniz var.</span></span></li>
+      <li><span><b>Bipten sonra normal hızınızda yürüyün.</b> <span class="mute">Üç kısa bip duyunca durun.</span></span></li>
+    </ol>
+
+    <fieldset>
+      <legend>Ölçüm süresi</legend>
+      <div class="seg" role="radiogroup">
+        <input type="radio" name="dur" id="d60" value="60" checked><label for="d60">60 saniye</label>
+        <input type="radio" name="dur" id="d120" value="120"><label for="d120">120 saniye</label>
+      </div>
+    </fieldset>
+    <fieldset>
+      <label class="lab" for="tag" style="display:block">Kimin için? <span class="mute" style="font-weight:400">(isteğe bağlı)</span></label>
+      <input type="text" id="tag" placeholder="Ör. Ayşe Hanım, ilaç sonrası" maxlength="40" autocomplete="off" enterkeyhint="done">
+      <p class="small mute" style="margin-top:6px">Aynı adı kullanırsanız ölçümler birbiriyle karşılaştırılır.</p>
+    </fieldset>
+
+    <button class="btn" id="start">Ölçümü başlat</button>
+    <div id="homeErr" class="notice err hidden" role="alert"></div>
+    <div class="row-actions"><button class="link" id="demo">Örnek sonucu göster</button></div>
+
+    <p class="foot">Araştırma prototipidir; tanı aracı değildir ve bir sağlık profesyonelinin değerlendirmesinin yerine geçmez. <span id="privacyNote">Ölçümler yalnızca bu cihazda saklanır, hiçbir sunucuya gönderilmez.</span> <span id="verHome"></span></p>
+  </section>
+
+  <!-- ================= SONUÇ ================= -->
+  <section id="result" class="hidden">
+    <div class="print-only"><h1>Yürüyüş ölçüm raporu</h1><p class="mute">Adım, telefonla yürüyüş ölçümü (araştırma prototipi)</p></div>
+    <div class="res-head">
+      <h1 id="resTitle">Ölçüm sonucu</h1>
+      <p class="mute" id="resMeta"></p>
+    </div>
+    <div id="resErr" class="notice err hidden" role="alert"></div>
+
+    <div id="resBody">
+      <svg class="fence" id="resFence" viewBox="0 0 520 120" preserveAspectRatio="none" role="img" aria-label="Adım ritmi: her çizgi bir adım"></svg>
+      <div class="legend"><span><i style="background:var(--a)"></i>tek adımlar</span><span><i style="background:var(--b)"></i>çift adımlar</span><span>çizgi boyu adım süresini gösterir</span></div>
+      <p class="summary" id="summary"></p>
+      <div id="warns"></div>
+
+      <div class="profile" id="profile"></div>
+
+      <h2>Yürüyüş imzanız</h2>
+      <p class="sub2">Her nokta bir adımın süresini (yatay) bir sonraki adımın süresiyle (dikey) eşleştirir. Düzenli yürüyüşte noktalar yeşil alanda sıkı bir küme oluşturur.</p>
+      <div class="sig-wrap">
+        <svg class="poin" id="poin" viewBox="0 0 300 300" role="img" aria-label="Yürüyüş imzası grafiği"></svg>
+        <p class="explain" id="poinTxt"></p>
+      </div>
+
+      <h2>Ritminiz ve düzenli bir yürüyüş</h2>
+      <div class="pair">
+        <svg class="fence" id="fenceYou" viewBox="0 0 520 120" preserveAspectRatio="none" aria-hidden="true"></svg>
+        <p class="cap">Sizin son 30 adımınız</p>
+        <svg class="fence" id="fenceRef" viewBox="0 0 520 120" preserveAspectRatio="none" aria-hidden="true"></svg>
+        <p class="cap">Örnek: düzenli, dengeli bir yürüyüş (%2 değişkenlik)</p>
+      </div>
+
+      <h2>Ne yapmalı?</h2>
+      <ul class="next" id="next"></ul>
+
+      <section class="share hidden" id="shareCard" aria-labelledby="shareH">
+        <h2 id="shareH">Araştırmaya katkıda bulunun</h2>
+        <p class="sub2" style="margin-top:6px">İsterseniz bu ölçümün <b>sonuç değerlerini</b> araştırma ekibiyle paylaşabilirsiniz. Adınız, konumunuz ve ham sensör verileriniz gönderilmez.</p>
+        <p class="small mute" style="margin-top:12px">Katılımcı kodunuz</p>
+        <div class="code" id="pid"></div>
+        <p class="small mute">Bu kod yalnızca bu telefonda saklanır. Verinizin silinmesini isterseniz bu kodu bildirmeniz yeterli.</p>
+        <details><summary>Aydınlatma metnini oku</summary><div id="kvkk"></div></details>
+        <label class="ck"><input type="checkbox" id="consent"><span>Aydınlatma metnini okudum. Ölçüm sonuçlarımın bu metinde belirtilen amaçla işlenmesine ve yurt dışındaki sunuculara aktarılmasına <b>açık rıza</b> veriyorum.</span></label>
+        <button class="btn" id="sendBtn" disabled>Sonucu gönder</button>
+        <p class="st" id="sendSt" role="status"></p>
+      </section>
+
+      <h2>Ayrıntılı ölçümler</h2>
+      <div class="big" id="big"></div>
+      <div id="metrics"></div>
+      <p class="small mute" id="techVals" style="margin-top:14px"></p>
+      <details>
+        <summary>Ham sinyali göster</summary>
+        <canvas id="sig" width="1000" height="220"></canvas>
+        <p class="small mute">Filtrelenmiş ivme sinyalinin ilk 15 saniyesi. Noktalar algılanan adımlar.</p>
+      </details>
+    </div>
+
+    <button class="btn" id="again">Yeni ölçüm</button>
+    <button class="btn alt" id="report">Rapor olarak kaydet (PDF)</button>
+    <div class="row-actions"><button class="link" id="share">Ham veriyi paylaş</button></div>
+    <p class="foot">Referans aralıkları sağlıklı yetişkinler için yaklaşık literatür değerleridir; yaş, ayakkabı ve zemin sonuçları etkiler. Araştırma prototipidir, tanı aracı değildir.</p>
+  </section>
+
+  <!-- ================= GEÇMİŞ ================= -->
+  <section id="history" class="hidden">
+    <div class="res-head"><h1>Geçmiş</h1><p class="mute" id="histSub"></p></div>
+    <div id="trend"></div>
+    <div id="histList"></div>
+    <button class="btn alt" id="histCsv">Tümünü tablo olarak paylaş</button>
+  </section>
+</main>
+
+<div id="overlay" aria-live="polite">
+  <div class="dial">
+    <svg viewBox="0 0 200 200" id="ticks" aria-hidden="true"></svg>
+    <div class="inner"><div class="num" id="ovNum">10</div><div class="lbl" id="ovLbl">Telefonu cebinize koyun</div></div>
+  </div>
+  <div class="hold" id="hold"></div>
+  <div class="hint">Ekran cepte kilitli. Durdurmak için ekrana iki saniye basılı tutun.</div>
+</div>
+
+<script src="gait.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const Q = new URLSearchParams(location.search);
+const TEST = Q.has("test");
+const COUNTDOWN = TEST ? 1 : 10;
+const NS = "http://www.w3.org/2000/svg";
+const VERSION = "v0.9";
+/* Paylaşım yapılandırması: endpoint boşsa paylaşım kartı hiç görünmez, hiçbir veri gönderilmez. */
+const SHARE = Object.assign({
+  endpoint: "https://script.google.com/macros/s/AKfycby8WIa0nRXRkDSwS1O_RpbuvMCYHXzjG-aVo8c2XHj-0s7OF5FSIWYM6KMMIOTSiJ4Byw/exec",
+  controller: "Latif İrgin",
+  contact: "abdullatifirgin78@gmail.com",
+  purpose: "Telefonla yürüyüş ölçümü yönteminin geliştirilmesi ve doğrulanması (öğrenci araştırma projesi)",
+  retention: "Proje süresince, en fazla 2 yıl",
+  consentVersion: "r1",
+}, window.ADIM_CONFIG || {});
+const SHARE_ON = !!(SHARE.endpoint && SHARE.controller && SHARE.contact);
+const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const HELP = IS_IOS
+  ? { browser: "iPhone'da Safari ile açın.", perm: "Ayarlar › Safari › Hareket ve Yönlendirme Erişimi'ni açın, sonra sayfayı yenileyin.",
+      lock: "Ayarlar › Ekran ve Parlaklık › Otomatik Kilit'i en az 2 dakika yapıp tekrar başlatın." }
+  : { browser: "Android'de Chrome ile açın.", perm: "Chrome'da adres çubuğundaki simgeye dokunun › Site ayarları › Hareket sensörleri › İzin ver; sonra sayfayı yenileyin.",
+      lock: "Ayarlar › Ekran › Ekran zaman aşımı'nı en az 2 dakika yapıp tekrar başlatın." };
+let duration = TEST ? 25 : 60, samples = [], last = null, wakeLock = null, audio = null, timer = null, recording = false, view = "home";
+
+/* ---------------- yardımcılar ---------------- */
+const store = {
+  get() { try { return JSON.parse(localStorage.getItem("adim.history") || "[]"); } catch { return []; } },
+  set(v) { try { localStorage.setItem("adim.history", JSON.stringify(v.slice(-300))); } catch {} },
+};
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmt = (v, d = 1) => Number.isFinite(v) ? v.toLocaleString("tr-TR", { minimumFractionDigits: d, maximumFractionDigits: d }) : "–";
+const pct = (v, d = 1) => "%" + fmt(v, d);
+const dateTxt = iso => new Date(iso).toLocaleString("tr-TR", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" });
+
+function show(id) {
+  view = id;
+  for (const s of ["home", "result", "history"]) $(s).classList.toggle("hidden", s !== id);
+  $("navBtn").textContent = id === "home" ? "Geçmiş" : "Ana sayfa";
+  window.scrollTo(0, 0);
+}
+$("navBtn").addEventListener("click", () => view === "home" ? renderHistory() : show("home"));
+
+function beep(times = 1, freq = 880) {
+  if (!audio) return;
+  for (let i = 0; i < times; i++) {
+    const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i * 0.28;
+    o.frequency.value = freq; o.connect(g); g.connect(audio.destination);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.6, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22); o.start(t); o.stop(t + 0.24);
+  }
+}
+function homeError(msg) { const e = $("homeErr"); e.textContent = msg; e.classList.remove("hidden"); }
+
+/* ---------------- ritim çiti ---------------- */
+function drawFence(svg, intervals, { animate = false } = {}) {
+  svg.textContent = "";
+  const W = 520, H = 120, base = H - 8, n = intervals.length;
+  if (!n) return;
+  const m = intervals.reduce((a, b) => a + b, 0) / n;
+  const gap = W / n, bw = Math.max(2, Math.min(9, gap * 0.55));
+  const rect = (x, y, w, h, cls) => {
+    const r = document.createElementNS(NS, "rect");
+    for (const [k, v] of Object.entries({ x, y, width: w, height: h, rx: Math.min(w / 2, 4), class: cls })) r.setAttribute(k, v);
+    svg.appendChild(r); return r;
+  };
+  rect(0, base + 4, W, 3, "base");
+  intervals.forEach((s, i) => {
+    // ortalama adım çitin ~%60'ı; ±%25 sapma tüm yüksekliği kullanır → düzensizlik gözle görülür
+    const rel = Math.max(-1, Math.min(1, (s - m) / (0.25 * m)));
+    const h = (0.6 + 0.38 * rel) * (base - 4);
+    const r = rect(gap * i + (gap - bw) / 2, base - h, bw, h, (i % 2 ? "r" : "l") + (animate ? " stp" : ""));
+    if (animate) r.style.animationDelay = (i * 0.045).toFixed(3) + "s";
+  });
+}
+(function heroFence() {
+  let s = 3; const rnd = () => ((s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296);
+  drawFence($("heroFence"), Array.from({ length: 34 }, (_, i) => 0.55 * (i % 2 ? 1.02 : 0.98) * (1 + 0.07 * (rnd() - 0.5))), { animate: true });
+})();
+
+/* ---------------- süre ---------------- */
+document.querySelectorAll("input[name=dur]").forEach(r => r.addEventListener("change", () => { if (!TEST) duration = +r.value; }));
+
+/* ---------------- sensör ---------------- */
+function onMotion(e) {
+  if (!recording) return;
+  const a = e.accelerationIncludingGravity; if (!a || a.x == null) return;
+  samples.push({ t: e.timeStamp / 1000, x: a.x, y: a.y, z: a.z });
+}
+async function askPermission() {
+  if (typeof DeviceMotionEvent === "undefined") throw new Error("Bu tarayıcı hareket sensörünü desteklemiyor. " + HELP.browser);
+  if (typeof DeviceMotionEvent.requestPermission === "function") {
+    const r = await DeviceMotionEvent.requestPermission();
+    if (r !== "granted") throw new Error("Hareket sensörü izni verilmedi. " + HELP.perm);
+  }
+  if (!window.isSecureContext) throw new Error("Sensör yalnızca https:// adresinde çalışır.");
+}
+async function keepAwake() { try { if ("wakeLock" in navigator) wakeLock = await navigator.wakeLock.request("screen"); } catch { wakeLock = null; } }
+
+(function buildDial() {
+  const g = $("ticks");
+  for (let i = 0; i < 60; i++) {
+    const a = (i / 60) * 2 * Math.PI, l = document.createElementNS(NS, "line"), r1 = 86, r2 = i % 5 ? 94 : 98;
+    l.setAttribute("x1", 100 + r1 * Math.cos(a)); l.setAttribute("y1", 100 + r1 * Math.sin(a));
+    l.setAttribute("x2", 100 + r2 * Math.cos(a)); l.setAttribute("y2", 100 + r2 * Math.sin(a));
+    l.setAttribute("class", "tick"); g.appendChild(l);
+  }
+})();
+function setDial(frac) { const t = $("ticks").children, k = Math.round(frac * t.length); for (let i = 0; i < t.length; i++) t[i].classList.toggle("on", i < k); }
+
+/* ---------------- ölçüm akışı ---------------- */
+$("start").addEventListener("click", async () => {
+  $("homeErr").classList.add("hidden");
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    if (audio.state === "suspended") await audio.resume();
+    await askPermission();
+  } catch (e) { homeError(e.message); return; }
+  await keepAwake();
+  samples = []; recording = false;
+  window.addEventListener("devicemotion", onMotion);
+  $("overlay").style.display = "flex"; setDial(0);
+  let left = COUNTDOWN;
+  $("ovNum").textContent = left; $("ovLbl").textContent = "Telefonu cebinize koyun";
+  beep(1, 660);
+  timer = setInterval(() => {
+    left--;
+    if (left > 0) { $("ovNum").textContent = left; return; }
+    clearInterval(timer); startRecording();
+  }, 1000);
+});
+function startRecording() {
+  recording = true; samples = [];
+  const t0 = performance.now();
+  beep(1, 990);
+  $("ovLbl").textContent = "Yürüyün";
+  timer = setInterval(() => {
+    const el = (performance.now() - t0) / 1000, rem = Math.max(0, Math.ceil(duration - el));
+    $("ovNum").textContent = `${Math.floor(rem / 60)}:${String(rem % 60).padStart(2, "0")}`;
+    setDial(Math.min(1, el / duration));
+    if (el >= duration) finish(false);
+  }, 250);
+}
+function stopAll() {
+  clearInterval(timer); timer = null; recording = false;
+  window.removeEventListener("devicemotion", onMotion);
+  $("overlay").style.display = "none";
+  if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
+}
+function finish(aborted) {
+  const was = recording; stopAll(); beep(3, 990);
+  if (!was) { show("home"); if (aborted) homeError("Ölçüm başlamadan durduruldu."); return; }
+  if (samples.length < 50) { show("home"); homeError("Sensörden veri gelmedi. " + HELP.perm); return; }
+  render(samples, { tag: $("tag").value.trim(), date: new Date().toISOString(), save: true });
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && (recording || timer)) {
+    stopAll(); show("home");
+    homeError("Ekran kilitlendiği için ölçüm durdu; telefon kilitliyken tarayıcı sensörü kapatır. " + HELP.lock);
+  }
+});
+(() => {
+  let h = null; const ring = $("hold");
+  const down = e => { e.preventDefault(); ring.classList.add("on"); h = setTimeout(() => finish(true), 2000); };
+  const up = e => { e.preventDefault(); ring.classList.remove("on"); clearTimeout(h); };
+  for (const [ev, fn] of [["touchstart", down], ["mousedown", down], ["touchend", up], ["touchcancel", up], ["mouseup", up], ["mouseleave", up]])
+    $("overlay").addEventListener(ev, fn, { passive: false });
+})();
+
+/* ---------------- sonuç ---------------- */
+const STATUS = { good: "normal aralıkta", warn: "sınırda", bad: "yüksek", na: "hesaplanamadı" };
+const METRICS = [
+  { key: "stride_cov_pct", name: "Adım düzensizliği", fmt: v => pct(v),
+    why: "Adım çiftlerinin süresi birbirinden ne kadar farklı (değişkenlik katsayısı). Sağlıklı yetişkinlerde genellikle %1–3." },
+  { key: "step_asymmetry_pct", name: "Sol-sağ dengesizliği", fmt: v => pct(v),
+    why: "Tek ve çift adımların ortalama süre farkı. Sağlıklı yürüyüşte genellikle %4'ün altında." },
+  { key: "cadence_spm", name: "Tempo", fmt: v => fmt(v, 0) + " adım/dk",
+    why: "Dakikadaki adım sayısı. Rahat yürüyüşte yetişkinlerde yaklaşık 95–130 adım/dk." },
+];
+function verdictText(r) {
+  const rc = Gait.rate("stride_cov_pct", r.stride_cov_pct), ra = Gait.rate("step_asymmetry_pct", r.step_asymmetry_pct);
+  if (rc === "good" && ra === "good") return "Adımlar düzenli ve iki taraf dengeli görünüyor.";
+  const parts = [];
+  if (rc !== "good") parts.push(rc === "bad" ? "adım süreleri belirgin biçimde değişken" : "adım süreleri biraz değişken");
+  if (ra !== "good") parts.push(ra === "bad" ? "iki taraf arasında belirgin fark var" : "iki taraf arasında hafif fark var");
+  const s = parts.join(", ");
+  return s.charAt(0).toLocaleUpperCase("tr-TR") + s.slice(1) + ". Bir ölçüm daha yaparak doğrulayın.";
+}
+function render(raw, meta) {
+  last = { raw, meta };
+  show("result");
+  const r = Gait.analyze(raw);
+  $("resTitle").textContent = meta.tag || "Ölçüm sonucu";
+  $("resMeta").textContent = `${VERSION}, ` + dateTxt(meta.date) + (meta.demo ? ", örnek veri" : "") + (r.ok ? `, ${fmt(r.analyzed_s, 0)} saniye yürüyüş analiz edildi` : "");
+  $("resErr").classList.toggle("hidden", r.ok); $("resBody").classList.toggle("hidden", !r.ok); $("report").classList.toggle("hidden", !r.ok);
+  if (!r.ok) {
+    $("shareCard").classList.add("hidden");
+    $("resTitle").textContent = r.notWalking ? "Yürüyüş algılanmadı" : "Ölçüm tamamlanamadı";
+    const f = r.features ? Object.entries(r.features).map(([k, v]) => `${k}=${Number.isFinite(v) ? v.toFixed(2) : v}`).join(", ") : "";
+    $("resErr").innerHTML = `${esc(r.error)}${f ? `<p class="small mute" style="margin-top:8px">Teknik değerler: ${esc(f)}</p>` : ""}`;
+    return;
+  }
+
+  const iv = []; for (let i = 1; i < r.step_times.length; i++) { const d = r.step_times[i] - r.step_times[i - 1]; if (d >= 0.25 && d <= 1.5) iv.push(d); }
+  drawFence($("resFence"), iv.slice(0, 60));
+  const rows = profileRows(r, iv);
+  $("summary").textContent = summaryText(rows);
+  $("profile").innerHTML = rows.map(x => `<div class="prow"><div class="q">${x.q}</div>
+      <div class="hd"><span class="w ${x.st[0]}">${x.st[1]}</span><span class="num">${x.num}</span></div>
+      <p class="say">${x.say}</p>
+      <details><summary>Neden önemli?</summary><p>${WHY[x.id]}</p></details></div>`).join("");
+  const pc = drawPoincare($("poin"), iv);
+  $("poinTxt").textContent = poincareText(pc, r);
+  drawFence($("fenceYou"), iv.slice(-30));
+  (() => { let q = 5; const rnd = () => ((q = (q * 1664525 + 1013904223) % 4294967296) / 4294967296);
+    const g = () => Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(2 * Math.PI * rnd());
+    drawFence($("fenceRef"), Array.from({ length: 30 }, () => r.step_time_s * (1 + 0.02 * g()))); })();
+  $("next").innerHTML = nextSteps(rows, r).map(t => `<li>${esc(t)}</li>`).join("");
+  $("big").innerHTML = [[r.step_count, 0, "adım"], [r.cadence_spm, 0, "adım/dk"], [r.stride_time_s, 2, "sn, adım çifti"]]
+    .map(([v, d, u]) => `<div><div class="n">${fmt(v, d)}</div><div class="u">${u}</div></div>`).join("");
+  $("warns").innerHTML = r.warnings.map(w => `<div class="notice warn">${esc(w)}</div>`).join("");
+
+  const prev = store.get().filter(h => h.date !== meta.date && (h.tag || "") === (meta.tag || "")).slice(-1)[0];
+  $("metrics").innerHTML = METRICS.map(m => {
+    const v = r[m.key], st = Gait.rate(m.key, v), ref = Gait.REFERENCE[m.key];
+    let scale = "";
+    if ("good" in ref) {
+      const max = ref.warn * 2, pos = x => Math.min(99, Math.max(1, (x / max) * 100));
+      scale = `<div class="scale"><span></span><span></span><span></span><i style="left:${pos(v)}%"></i></div>
+        <div class="scale-l"><span style="left:0">0</span><span style="left:${pos(ref.good)}%">${pct(ref.good, 0)}</span><span style="left:${pos(ref.warn)}%">${pct(ref.warn, 0)}</span><span style="left:100%">${pct(max, 0)}</span></div>`;
+    }
+    let chg = "";
+    if (prev && Number.isFinite(prev[m.key])) {
+      const d = v - prev[m.key], lowerBetter = "good" in ref;
+      const better = lowerBetter ? d < 0 : Math.abs(v - 112) < Math.abs(prev[m.key] - 112);
+      const amt = m.key === "cadence_spm" ? fmt(Math.abs(d), 0) + " adım/dk" : fmt(Math.abs(d), 1) + " puan";
+      chg = Math.abs(d) < (m.key === "cadence_spm" ? 1 : 0.1) ? `<div class="chg mute">Önceki ölçümle aynı</div>`
+        : `<div class="chg ${better ? "up" : "down"}">Önceki ölçüme göre ${amt} ${d > 0 ? "arttı" : "azaldı"}</div>`;
+    }
+    return `<div class="metric"><div class="top"><span class="name">${m.name}<span class="tag ${st}">${STATUS[st]}</span></span><span class="val">${m.fmt(v)}</span></div>
+      ${scale}<p class="why">${m.why}</p>${chg}</div>`;
+  }).join("");
+  drawSignal(r._debug);
+  $("techVals").textContent = "Teknik değerler: " + Object.entries(r.walking_features || {}).map(([k, v]) => `${k}=${Number.isFinite(v) ? v.toFixed(2) : v}`).join(", ");
+
+  if (meta.save) {
+    const h = store.get(); const { _debug, warnings, ok, step_times, ...keep } = r;
+    h.push({ date: meta.date, tag: meta.tag, ...keep }); store.set(h); meta.save = false;
+  }
+  setupShare(r, meta);
+}
+function drawSignal({ signal, peaks }) {
+  const c = $("sig"), g = c.getContext("2d"), W = c.width, H = c.height, css = getComputedStyle(document.documentElement);
+  g.clearRect(0, 0, W, H);
+  const n = Math.min(signal.length, 50 * 15), s = signal.slice(0, n); let mx = 0; for (const v of s) mx = Math.max(mx, Math.abs(v));
+  const X = i => (i / (n - 1)) * W, Y = v => H / 2 - (v / (mx || 1)) * (H / 2 - 10);
+  g.strokeStyle = css.getPropertyValue("--rule"); g.lineWidth = 2; g.beginPath(); g.moveTo(0, H / 2); g.lineTo(W, H / 2); g.stroke();
+  g.strokeStyle = css.getPropertyValue("--b"); g.lineWidth = 2.5; g.beginPath(); s.forEach((v, i) => (i ? g.lineTo(X(i), Y(v)) : g.moveTo(X(i), Y(v)))); g.stroke();
+  g.fillStyle = css.getPropertyValue("--a"); for (const p of peaks) if (p < n) { g.beginPath(); g.arc(X(p), Y(s[p]), 6, 0, 7); g.fill(); }
+}
+
+
+/* ---------------- anlaşılır yorum ---------------- */
+const WHY = {
+  rhythm: "Tempo, yürüyüş hızının ve genel hareket kapasitesinin dolaylı bir göstergesidir. Yaşla, yorgunlukla ve bazı hastalıklarda düşebilir; tedavi ya da egzersizle artması olumlu bir işarettir.",
+  order: "Sağlıklı bir sinir sistemi adımları neredeyse bir metronom gibi zamanlar. Adımdan adıma değişkenliğin artması, yaşlılarda düşme riskiyle ve Parkinson, Huntington gibi hareket bozukluklarıyla ilişkilendirilmiştir. Tek bir ölçüm tanı koymaz; aynı kişide zaman içindeki değişim daha anlamlıdır.",
+  balance: "İki bacağın adım sürelerinin farklı olması ağrı, kas zayıflığı, eklem sorunu, inme sonrası iyileşme süreci ya da ayakkabı gibi pek çok nedenden kaynaklanabilir. Telefon tek cepte durduğu için çok küçük farklar ölçüm kaynaklı olabilir.",
+};
+function sideStats(steps) {
+  const a = steps.filter((_, i) => i % 2 === 0), b = steps.filter((_, i) => i % 2 === 1);
+  return { a: Gait.mean(a), b: Gait.mean(b) };
+}
+function profileRows(r, steps) {
+  const cad = r.cadence_spm, cov = r.stride_cov_pct, asym = r.step_asymmetry_pct;
+  const sd_ms = 1000 * r.stride_time_s * cov / 100;
+  const { a, b } = sideStats(steps), diff_ms = Math.abs(a - b) * 1000;
+  const rhythm = cad < 85 ? ["bad", "Yavaş"] : cad < 95 ? ["warn", "Biraz yavaş"] : cad <= 130 ? ["good", "Normal"] : ["warn", "Hızlı"];
+  const order = cov <= 3 ? ["good", "Düzenli"] : cov <= 5 ? ["warn", "Biraz değişken"] : ["bad", "Değişken"];
+  const bal = asym <= 4 ? ["good", "Dengeli"] : asym <= 8 ? ["warn", "Hafif fark var"] : ["bad", "Belirgin fark var"];
+  return [
+    { id: "rhythm", q: "Ne hızda yürüyorsunuz?", st: rhythm, num: `${fmt(cad, 0)} adım/dk`,
+      say: `Dakikada ${fmt(cad, 0)} adım atıyorsunuz; her adımınız ortalama ${fmt(r.step_time_s, 2)} saniye sürüyor. Rahat yürüyüşte yetişkinlerde tipik aralık 95–130 adım/dk.` },
+    { id: "order", q: "Adımlarınız birbirine benziyor mu?", st: order, num: pct(cov),
+      say: `Bir adım çiftiniz ortalama ${fmt(r.stride_time_s, 2)} saniye ve bu süre adımdan adıma yaklaşık ±${fmt(sd_ms, 0)} milisaniye oynuyor. ` +
+           (order[0] === "good" ? "Bu, sağlıklı yetişkinlerde görülen düzen aralığında." : "Sağlıklı yetişkinlerde bu oynama genellikle daha az (%3'ün altında).") },
+    { id: "balance", q: "İki tarafınız eşit mi?", st: bal, num: pct(asym),
+      say: `Tek ve çift adımlarınız arasında ortalama ${fmt(diff_ms, 0)} milisaniye fark var. ` +
+           (bal[0] === "good" ? "İki taraf neredeyse aynı zamanlamayla adım atıyor." : "Bir bacak diğerinden belirgin şekilde farklı zamanlamayla adım atıyor olabilir.") },
+  ];
+}
+function summaryText(rows) {
+  const bad = rows.filter(x => x.st[0] !== "good");
+  if (!bad.length) return "Yürüyüşünüz normal tempoda, düzenli ve dengeli görünüyor.";
+  const names = { rhythm: "temponuz normalin dışında", order: "adım süreleriniz beklenenden değişken", balance: "iki tarafınız arasında zamanlama farkı var" };
+  const list = bad.map(x => names[x.id]);
+  const s = list.length === 1 ? list[0] : list.slice(0, -1).join(", ") + " ve " + list[list.length - 1];
+  return s.charAt(0).toLocaleUpperCase("tr-TR") + s.slice(1) + ". Ayrıntılar aşağıda.";
+}
+function nextSteps(rows, r) {
+  const any = rows.some(x => x.st[0] !== "good"), severe = rows.some(x => x.st[0] === "bad");
+  const out = [];
+  if (r.warnings.length || r.stride_regularity < 0.5) out.push("Ölçüm koşulları ideal değildi. Düz ve en az 15–20 metrelik bir yolda, dönüşleri yavaş yaparak tekrar ölçün.");
+  if (!any) out.push("Gidişatı izlemek için aynı koşullarda (aynı yol, aynı ayakkabı, günün benzer saati) haftada bir ölçün.");
+  if (any) out.push("Sonucu doğrulamak için bugün bir ölçüm daha yapın; tek bir ölçüm yorgunluk, ayakkabı ya da zeminden etkilenebilir.");
+  if (severe) out.push("Tekrar ölçümde de aynı sonucu alırsanız, \"Rapor olarak kaydet\" ile PDF'i bir fizyoterapist ya da hekimle paylaşın.");
+  out.push("Aynı kişi adı ile ölçerseniz Geçmiş sayfasında değişimi grafik olarak görürsünüz.");
+  return out;
+}
+function drawPoincare(svg, steps) {
+  const S = 300, pad = 34, m = Gait.mean(steps), lo = m * 0.65, hi = m * 1.35;
+  const X = v => pad + ((Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo)) * (S - 2 * pad);
+  const Y = v => S - pad - ((Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo)) * (S - 2 * pad);
+  const k = (S - 2 * pad) / (hi - lo), rz = 0.04 * m * k;
+  let h = `<line class="ax" x1="${pad}" y1="${S - pad}" x2="${S - pad}" y2="${S - pad}"/><line class="ax" x1="${pad}" y1="${pad}" x2="${pad}" y2="${S - pad}"/>`;
+  h += `<line class="diag" x1="${X(lo)}" y1="${Y(lo)}" x2="${X(hi)}" y2="${Y(hi)}"/>`;
+  h += `<circle class="zone" cx="${X(m)}" cy="${Y(m)}" r="${rz}"/>`;
+  for (let i = 0; i + 1 < steps.length; i++) h += `<circle class="pt${i % 2 ? "" : " l"}" cx="${X(steps[i]).toFixed(1)}" cy="${Y(steps[i + 1]).toFixed(1)}" r="4"/>`;
+  h += `<text x="${S / 2}" y="${S - 8}" text-anchor="middle">bir adımın süresi</text>`;
+  h += `<text x="12" y="${S / 2}" text-anchor="middle" transform="rotate(-90 12 ${S / 2})">sonraki adımın süresi</text>`;
+  h += `<text x="${pad + 4}" y="${S - pad - 6}">kısa</text><text x="${S - pad - 4}" y="${pad + 14}" text-anchor="end">uzun</text>`;
+  svg.innerHTML = h;
+  // yorum: SD1 (adımdan adıma), SD2 (uzun dönem), küme ayrışması (asimetri)
+  const d = [], sm = []; for (let i = 0; i + 1 < steps.length; i++) { d.push(steps[i + 1] - steps[i]); sm.push(steps[i + 1] + steps[i]); }
+  const sd1 = 100 * Gait.std(d) / Math.SQRT2 / m, sd2 = 100 * Gait.std(sm) / Math.SQRT2 / m;
+  const inZone = steps.slice(0, -1).filter((v, i) => Math.hypot(v - m, steps[i + 1] - m) <= 0.04 * m).length / Math.max(1, steps.length - 1);
+  return { sd1, sd2, inZone };
+}
+function poincareText(p, r) {
+  const share = Math.round(100 * p.inZone);
+  let t = `Adımlarınızın %${share}'i yeşil düzen alanında. `;
+  if (r.step_asymmetry_pct > 6) t += "Noktalar köşegenin iki yanında iki ayrı kümeye bölünmüş: kısa adımı uzun, uzun adımı kısa izliyor. Bu, iki bacağın farklı zamanlamayla adım attığını gösterir.";
+  else if (share >= 80) t += "Noktalar köşegen üzerinde sıkı bir küme oluşturuyor: her adımınız bir öncekine çok benziyor.";
+  else if (share >= 50) t += "Kümenin bir kısmı alanın dışına taşıyor: adımlarınız arada bir öncekinden belirgin biçimde farklı.";
+  else t += "Noktalar geniş bir alana dağılmış: adım süreleriniz adımdan adıma belirgin biçimde değişiyor.";
+  return t;
+}
+
+
+/* ---------------- araştırmaya katkı (isteğe bağlı, açık rıza ile) ---------------- */
+function participantId() {
+  try {
+    let id = localStorage.getItem("adim.pid");
+    if (!/^K-[A-Z0-9]{4,8}$/.test(id || "")) {
+      const A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", b = new Uint8Array(5); crypto.getRandomValues(b);
+      id = "K-" + Array.from(b, x => A[x % A.length]).join(""); localStorage.setItem("adim.pid", id);
+    }
+    return id;
+  } catch { return null; }
+}
+function kvkkHtml() {
+  return `<p><b>Veri sorumlusu:</b> ${esc(SHARE.controller)} (${esc(SHARE.contact)})</p>
+  <p><b>Amaç:</b> ${esc(SHARE.purpose)}. Veriler tanı koymak ya da size özel karar vermek için kullanılmaz.</p>
+  <p><b>İşlenen veriler:</b> katılımcı kodunuz, ölçüm zamanı, uygulama sürümü, telefon türü (iOS/Android) ve sonuç değerleri (adım sayısı, tempo, adım süreleri, düzensizlik, dengesizlik, düzenlilik). Bu değerler sağlık verisi niteliğinde olabileceği için yalnızca açık rızanızla işlenir. Adınız, konumunuz ve ham sensör verileriniz gönderilmez.</p>
+  <p><b>Saklama ve aktarım:</b> Veriler, sunucuları yurt dışında bulunabilen Google LLC hizmetleri (Google E-Tablolar) üzerinde, yalnızca veri sorumlusunun erişebileceği bir tabloda saklanır. Saklama süresi: ${esc(SHARE.retention)}; sonrasında silinir.</p>
+  <p><b>Haklarınız (KVKK md. 11):</b> verilerinizin işlenip işlenmediğini öğrenme, düzeltilmesini ya da silinmesini isteme ve rızanızı dilediğiniz zaman geri alma hakkınız vardır. Bunun için katılımcı kodunuzla birlikte ${esc(SHARE.contact)} adresine yazmanız yeterlidir.</p>
+  <p><b>Gönüllülük:</b> Paylaşım tamamen isteğe bağlıdır; paylaşmamanız uygulamayı kullanmanızı etkilemez. Metin sürümü: ${esc(SHARE.consentVersion)}.</p>`;
+}
+function setupShare(r, meta) {
+  const card = $("shareCard");
+  const can = SHARE_ON && !meta.demo && r.ok && participantId();
+  card.classList.toggle("hidden", !can);
+  if (!can) return;
+  $("pid").textContent = participantId();
+  $("kvkk").innerHTML = kvkkHtml();
+  const sent = store.get().find(h => h.date === meta.date)?.sent;
+  $("consent").checked = false; $("consent").disabled = !!sent;
+  $("sendBtn").disabled = true; $("sendBtn").textContent = sent ? "Gönderildi" : "Sonucu gönder";
+  $("sendSt").className = "st" + (sent ? " ok" : ""); $("sendSt").textContent = sent ? "Bu ölçüm araştırma ekibine gönderildi. Teşekkürler." : "";
+  $("consent").onchange = () => { $("sendBtn").disabled = !$("consent").checked; };
+  $("sendBtn").onclick = async () => {
+    if (!$("consent").checked) return;
+    const f = r.walking_features || {};
+    const payload = {
+      riza: true, riza_surum: SHARE.consentVersion, katilimci: participantId(), olcum_zamani: meta.date, surum: VERSION,
+      platform: IS_IOS ? "ios" : /Android/i.test(navigator.userAgent) ? "android" : "diger",
+      analiz_sn: +r.analyzed_s.toFixed(1), adim: r.step_count, tempo: +r.cadence_spm.toFixed(1), adim_sure: +r.step_time_s.toFixed(3),
+      stride_sure: +r.stride_time_s.toFixed(3), duzensizlik: +r.stride_cov_pct.toFixed(2), asimetri: +r.step_asymmetry_pct.toFixed(2),
+      duzenlilik: +r.stride_regularity.toFixed(3), simetri_orani: +(Number.isFinite(r.symmetry_ratio) ? r.symmetry_ratio : 0).toFixed(3),
+      kurtosis: +(f.kurtosis ?? 0).toFixed(2),
+    };
+    $("sendBtn").disabled = true; $("sendBtn").textContent = "Gönderiliyor…"; $("sendSt").className = "st"; $("sendSt").textContent = "";
+    try {
+      const res = await fetch(SHARE.endpoint, { method: "POST", body: JSON.stringify(payload) });   // text/plain: CORS ön isteği yok
+      const out = await res.json();
+      if (!out.ok) throw new Error(out.error || "bilinmeyen hata");
+      const h = store.get(); const e = h.find(x => x.date === meta.date); if (e) { e.sent = true; store.set(h); }
+      $("sendBtn").textContent = "Gönderildi"; $("consent").disabled = true;
+      $("sendSt").className = "st ok"; $("sendSt").textContent = "Bu ölçüm araştırma ekibine gönderildi. Teşekkürler.";
+    } catch (e) {
+      $("sendBtn").disabled = false; $("sendBtn").textContent = "Tekrar dene";
+      $("sendSt").className = "st err"; $("sendSt").textContent = `Gönderilemedi (${e.message}). İnternet bağlantınızı kontrol edip tekrar deneyin; ölçümünüz telefonunuzda kayıtlı.`;
+    }
+  };
+}
+
+/* ---------------- rapor ve paylaşım ---------------- */
+$("report").addEventListener("click", () => { const d = $("result").querySelector("details"), o = d.open; d.open = true; window.print(); d.open = o; });
+async function shareFile(name, text, type = "text/csv") {
+  const file = new File([text], name, { type });
+  try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name }); return; } }
+  catch (e) { if (e.name === "AbortError") return; }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+const slug = s => (s || "").replace(/[^\p{L}\p{N}]+/gu, "_").replace(/^_|_$/g, "");
+$("share").addEventListener("click", () => {
+  if (!last) return;
+  const lines = ["t,x,y,z", ...last.raw.map(p => `${p.t.toFixed(4)},${p.x.toFixed(4)},${p.y.toFixed(4)},${p.z.toFixed(4)}`)];
+  shareFile(`adim-${last.meta.date.slice(0, 16).replace(/[:T]/g, "-")}${last.meta.tag ? "-" + slug(last.meta.tag) : ""}.csv`, lines.join("\n"));
+});
+$("histCsv").addEventListener("click", () => {
+  const h = store.get(); if (!h.length) return;
+  const keys = ["date", "tag", "step_count", "cadence_spm", "stride_time_s", "stride_cov_pct", "step_asymmetry_pct", "stride_regularity", "analyzed_s"];
+  shareFile("adim-gecmis.csv", [keys.join(","), ...h.map(r => keys.map(k => JSON.stringify(r[k] ?? "")).join(","))].join("\n"));
+});
+$("again").addEventListener("click", () => show("home"));
+
+/* ---------------- geçmiş ve gidişat ---------------- */
+function sparkline(points, { lo, hi, band }) {
+  const W = 520, H = 90, n = points.length, X = i => n === 1 ? W / 2 : 8 + (i / (n - 1)) * (W - 16), Y = v => H - 8 - ((v - lo) / (hi - lo || 1)) * (H - 16);
+  let s = `<svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">`;
+  if (band) s += `<rect x="0" y="${Y(band)}" width="${W}" height="${H - 8 - Y(band)}" fill="var(--good-bg)"/>`;
+  s += `<polyline fill="none" stroke="var(--a)" stroke-width="3" stroke-linejoin="round" vector-effect="non-scaling-stroke" points="${points.map((v, i) => X(i) + "," + Y(v)).join(" ")}"/>`;
+  points.forEach((v, i) => { s += `<circle cx="${X(i)}" cy="${Y(v)}" r="5" fill="var(--a)"/>`; });
+  return s + "</svg>";
+}
+function renderHistory() {
+  const all = store.get();
+  const focus = all.length ? (all[all.length - 1].tag || "") : null;
+  const series = all.filter(h => (h.tag || "") === focus);
+  $("histSub").textContent = all.length ? `Bu cihazda ${all.length} ölçüm var.` : "Bu cihazda henüz ölçüm yok.";
+  $("trend").innerHTML = series.length >= 2 ? (() => {
+    const v = series.map(h => h.stride_cov_pct), hi = Math.max(6, ...v) * 1.1;
+    return `<h2>${esc(focus || "Etiketsiz ölçümler")}: adım düzensizliği</h2>
+      <p class="small mute" style="margin-top:4px">Son ${series.length} ölçüm. Yeşil bant sağlıklı aralık (%3'e kadar); çizginin aşağı inmesi iyileşme demektir.</p>
+      ${sparkline(v, { lo: 0, hi, band: 3 })}
+      <div class="dates"><span>${new Date(series[0].date).toLocaleDateString("tr-TR")}</span><span>${new Date(series[series.length - 1].date).toLocaleDateString("tr-TR")}</span></div>`;
+  })() : "";
+  $("histList").innerHTML = all.length ? `<h2>Tüm ölçümler</h2>` + all.slice().reverse().map(r => {
+    const st = Gait.rate("stride_cov_pct", r.stride_cov_pct);
+    return `<div class="hrow"><div><div class="d">${esc(r.tag || "Etiketsiz")}</div><div class="s">${dateTxt(r.date)}</div>
+      <div class="s">${fmt(r.cadence_spm, 0)} adım/dk, düzensizlik ${pct(r.stride_cov_pct)}, dengesizlik ${pct(r.step_asymmetry_pct)}</div></div>
+      <span><span class="tag ${st}">${STATUS[st]}</span></span></div>`;
+  }).join("") : `<p class="empty">İlk ölçümü yaptığınızda burada listelenir. Aynı kişinin ölçümleri bir grafikle karşılaştırılır.</p>`;
+  $("histCsv").classList.toggle("hidden", !all.length);
+  show("history");
+}
+
+/* ---------------- örnek veri ---------------- */
+function demoSamples(seed = 7) {
+  let s = seed; const r = () => ((s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296);
+  const gs = () => Math.sqrt(-2 * Math.log(r() + 1e-12)) * Math.cos(2 * Math.PI * r());
+  const steps = []; for (let t = 1.5, k = 0; t < 64; k++) { steps.push(t); t += 0.55 * (k % 2 ? 1.03 : 0.97) * (1 + 0.025 * gs()); }
+  const out = [];
+  for (let t = 0; t < 65; t += 1 / 60) {
+    let a = 0; for (const st of steps) { const d = t - st; if (d > -0.1 && d < 0.6) a += 3 * Math.exp(-((d - 0.03) ** 2) / 0.00125) + 1.2 * Math.sin(2 * Math.PI * d / 0.55) * Math.exp(-d / 0.25); }
+    out.push({ t, x: 0.3 * a + 0.4 * gs(), y: 7.85 + 0.8 * a + 0.4 * gs(), z: 5.89 + 0.5 * a + 0.4 * gs() });
+  }
+  return out;
+}
+$("demo").addEventListener("click", () => render(demoSamples(), { tag: "", date: new Date().toISOString(), demo: true, save: false }));
+$("verHome").textContent = `Sürüm ${VERSION}.`;
+if (SHARE_ON) $("privacyNote").textContent = "Ölçümler bu cihazda saklanır. Yalnızca siz onay verirseniz sonuç değerleri araştırma ekibine gönderilir.";
+if (Q.has("demo")) $("demo").click();
+</script>
+</body>
+</html>
