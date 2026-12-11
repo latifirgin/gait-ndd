@@ -23,7 +23,7 @@ dependencies = [
 [project.optional-dependencies]
 ml = ["optuna>=3.4", "shap>=0.44"]
 dl = ["tensorflow>=2.15"]
-app = ["streamlit>=1.30"]
+app = ["streamlit>=1.30", "plotly>=5.18"]
 dev = ["pytest>=7.4", "pytest-cov>=4.1", "ruff>=0.4", "pre-commit>=3.5"]
 
 [tool.setuptools.packages.find]

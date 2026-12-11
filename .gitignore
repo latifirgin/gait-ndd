@@ -29,6 +29,7 @@ results/*
 !results/predictions/
 !results/tables/
 !results/figures/
+!results/advanced/
 
 # IDE / OS
 .vscode/

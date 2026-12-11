@@ -1,0 +1,57 @@
+# İleri analizler – sonuç özeti
+
+`python scripts/run_advanced.py` ile üretilir (63 denek, hunt20 sensör arızası nedeniyle dışarıda).
+Tüm deneylerde aynı Random Forest ayarı kullanılır (200 ağaç, min_samples_leaf=5, max_features=sqrt,
+class_weight=balanced; iç içe CV'de fold'ların çoğunda seçilen ayar) → karşılaştırmalar adildir.
+
+## 1. Sızıntı deneyi – literatürdeki yüksek doğruluklar neden yanıltıcı?
+
+| Doğrulama | Düzey | Doğruluk (5 tekrar) |
+|---|---|---|
+| Pencere bazlı (sızıntılı) | pencere | **%86,9 ± 0,3** |
+| Denek bazlı (dürüst) | pencere | %62,4 ± 2,4 |
+| Denek bazlı (dürüst) | denek | %69,5 ± 2,8 |
+
+Aynı veri ve aynı modelle yalnızca bölme yöntemi değişince pencere düzeyi doğruluk **24,5 puan** şişiyor.
+Sızıntılı bölmede test pencerelerinin %100'ünün sahibi olan denek eğitimde de bulunuyor: model hastalığı değil
+kişiyi tanımayı öğreniyor. Grafik: `leakage.png`.
+
+## 2. İstatistiksel kanıt
+
+- **Tekrarlı denek bazlı CV (10 × 5 kat):** doğruluk %70,2 ± 2,6 (aralık %66,7–%74,6), Macro-F1 0,697 ± 0,025.
+- **Bootstrap %95 güven aralığı** (sabit fold'lar, 2000 yeniden örnekleme): doğruluk %57–%79, Macro-F1 0,56–0,79.
+- **Permütasyon testi** (denek etiketleri 200 kez karıştırıldı, sınıf sayıları korunarak): karıştırılmış
+  etiketlerle ortalama %26, en iyi %40; gerçek etiketlerle %68. **p = 0,005** (200 denemede ulaşılabilecek en küçük değer).
+  Grafik: `permutation.png`.
+
+## 3. Doğrusal olmayan dinamikler: DFA-α ve Sample Entropy
+
+Denek başına tüm temiz stride serisinden (ortalama ~240 adım) hesaplandı.
+
+| Grup | DFA-α (sol) | DFA-α (sağ) | SampEn (sol) |
+|---|---|---|---|
+| Kontrol | 0,94 | 0,95 | 1,84 |
+| Parkinson | 0,84 | 0,96 | 1,83 |
+| Huntington | **0,63** | **0,63** | 2,00 |
+| ALS | 0,95 | 0,91 | 1,90 |
+
+- Huntington'da stride serisinin fraktal korelasyonu kayboluyor (α → 0,5 rastgeleliğe yaklaşıyor);
+  Hausdorff vd. (1997) bulgusu kendi verimizde yeniden üretildi. HD–Kontrol Mann-Whitney **p = 0,00015** (sol),
+  p = 0,00033 (sağ); 4 grup Kruskal-Wallis p = 0,00045.
+- **Ancak** bu 4 öznitelik 87 özniteliğe eklendiğinde sınıflandırma iyileşmedi: Macro-F1 farkı −0,019 ± 0,033
+  (10 eşleştirilmiş tekrarın 4'ünde iyileşme). PD↔HD karışması 54 → 50 (10 tekrar toplamı).
+  Yorum: DFA-α'nın taşıdığı bilginin büyük kısmı pencere değişkenliği öznitelikleri (CoV, entropi) tarafından zaten
+  yakalanıyor; 63 denekle ek öznitelik gürültü de getiriyor. Grafik: `nonlinear_by_class.png`.
+
+## 4. Conformal prediction – "emin değilim" diyebilen model
+
+Denek bazlı çapraz-conformal (LAC skoru), hedef kapsama %90, 10 tekrar × 5 kat:
+
+- Gerçekleşen kapsama **%91,6** (garanti sağlanıyor).
+- Ortalama küme büyüklüğü **2,41** hastalık; tek etiketli kesin karar deneklerin yalnızca **%14**'ünde (bunların %84'ü doğru).
+- En sık iki etiketli küme **Parkinson + Huntington** (92 kez): model bu iki hastalığı ayırmakta zorlandığını açıkça söylüyor.
+- Sınıf bazında kapsama: Kontrol %94, Parkinson **%81**, Huntington %93, ALS %100. Genel garanti sınıf başına garanti
+  değildir; Parkinson hedefin altında kalıyor (çözüm: sınıf koşullu / Mondrian conformal).
+
+Yorum: 63 denekle %90 güvence ancak geniş kümelerle verilebiliyor. Bu bir zayıflık değil, verinin gerçek belirsizliğinin
+dürüst ölçüsü; tek tahmin veren bir model aynı belirsizliği gizler. Grafik: `conformal_sizes.png`.

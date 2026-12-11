@@ -1,0 +1,85 @@
+{
+ "leakage": {
+  "leaky_acc": 0.8688915375446961,
+  "honest_window_acc": 0.6240762812872467,
+  "honest_subject_acc": 0.6952380952380952,
+  "leak_share": 1.0
+ },
+ "nonlinear": {
+  "base": {
+   "accuracy": 0.702,
+   "macro_f1": 0.697,
+   "f1_Kontrol": 0.775,
+   "f1_Parkinson": 0.591,
+   "f1_Huntington": 0.695,
+   "f1_ALS": 0.727
+  },
+  "nl": {
+   "accuracy": 0.681,
+   "macro_f1": 0.678,
+   "f1_Kontrol": 0.767,
+   "f1_Parkinson": 0.61,
+   "f1_Huntington": 0.659,
+   "f1_ALS": 0.677
+  },
+  "diff_mean": -0.01891515635334857,
+  "diff_std": 0.032548217472660367,
+  "wins": 4,
+  "n_rep": 10,
+  "pd_hd_confusions": {
+   "base": 54,
+   "nl": 50
+  }
+ },
+ "conformal": {
+  "target": 0.9,
+  "coverage": 0.9158730158730158,
+  "mean_size": 2.411111111111111,
+  "single_share": 0.14126984126984127,
+  "single_acc": 0.8426966292134831,
+  "top_pairs": {
+   "Parkinson + Huntington": 92,
+   "Kontrol + Huntington": 57,
+   "Parkinson + ALS": 36,
+   "Huntington + ALS": 36,
+   "Kontrol + Parkinson": 15
+  },
+  "by_class": {
+   "kapsama": {
+    "Kontrol": 0.938,
+    "Parkinson": 0.807,
+    "Huntington": 0.926,
+    "ALS": 1.0
+   },
+   "ort_kume": {
+    "Kontrol": 2.206,
+    "Parkinson": 2.587,
+    "Huntington": 2.316,
+    "ALS": 2.6
+   }
+  }
+ },
+ "stats": {
+  "repeated_acc_mean": 0.7015873015873015,
+  "repeated_acc_std": 0.02570361439469021,
+  "repeated_f1_mean": 0.6971339119398339,
+  "repeated_f1_std": 0.02476882227231353,
+  "repeated_acc_min": 0.6666666666666666,
+  "repeated_acc_max": 0.746031746031746,
+  "fixed_acc": 0.6825396825396826,
+  "fixed_f1": 0.6840204974911925,
+  "boot_acc_ci": [
+   0.5714285714285714,
+   0.7936507936507936
+  ],
+  "boot_f1_ci": [
+   0.5588635500113771,
+   0.7944669286506176
+  ],
+  "perm_null_acc_mean": 0.26325396825396824,
+  "perm_null_acc_max": 0.3968253968253968,
+  "p_acc": 0.004975124378109453,
+  "p_f1": 0.004975124378109453,
+  "n_perm": 200
+ }
+}

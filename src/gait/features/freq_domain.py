@@ -19,14 +19,34 @@ import numpy as np
 
 def power_spectrum(X: np.ndarray, detrend: str = "constant") -> tuple[np.ndarray, np.ndarray]:
     """(N, L, C) → (freqs (K,), P (N, K, C))"""
-    raise NotImplementedError("K2: uygula (np.fft.rfft / rfftfreq)")
+    X = np.asarray(X, dtype=float)
+    if detrend == "constant":
+        X = X - X.mean(axis=1, keepdims=True)
+    elif detrend not in (None, "none"):
+        raise ValueError(f"Bilinmeyen detrend: {detrend}")
+    L = X.shape[1]
+    P = np.abs(np.fft.rfft(X, axis=1)) ** 2
+    freqs = np.fft.rfftfreq(L, d=1.0)
+    return freqs, P
 
 
 def dominant_frequency(X: np.ndarray, detrend: str = "constant") -> np.ndarray:
     """(N, L, C) → (N, C) [döngü/adım]"""
-    raise NotImplementedError("K2: uygula")
+    freqs, P = power_spectrum(X, detrend)
+    k = 1 + np.argmax(P[:, 1:, :], axis=1)      # DC hariç
+    out = freqs[k]
+    out[P[:, 1:, :].sum(axis=1) <= 0] = 0.0      # sabit pencere → bilgisiz, 0
+    return out
 
 
 def spectral_entropy(X: np.ndarray, detrend: str = "constant") -> np.ndarray:
     """(N, L, C) → (N, C), normalize [0, 1]"""
-    raise NotImplementedError("K2: uygula")
+    _, P = power_spectrum(X, detrend)
+    P = P[:, 1:, :]                               # DC hariç
+    K = P.shape[1]
+    total = P.sum(axis=1, keepdims=True)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        p = np.where(total > 0, P / total, 0.0)
+        logp = np.where(p > 0, np.log2(p), 0.0)
+    H = -(p * logp).sum(axis=1)
+    return H / np.log2(K) if K > 1 else np.zeros_like(H)

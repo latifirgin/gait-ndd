@@ -47,6 +47,52 @@ filtreli (`X_filt`) seriler birlikte saklanır, çünkü filtre CoV'yi düşür�
 Kişi bazlı 5 katlı `StratifiedGroupKFold` (seed=42) → tek bir `folds.csv`; **aynı denek asla hem eğitimde
 hem testte olmaz**. Birincil metrik: denek düzeyi Macro-F1. Ayrıntı: [docs/evaluation.md](docs/evaluation.md).
 
+## Sonuçlar (gerçek veri, 63 denek)
+
+hunt20 sağ ayak sensörü arızalı olduğu için atıldı (`data/processed/cleaning_report.csv`).
+Denek düzeyi, 5 katlı kişi bazlı çapraz doğrulama, ortalama ± std:
+
+| Model | Doğruluk | Macro-F1 | ROC-AUC |
+|---|---|---|---|
+| **Random Forest** | **0.678 ± 0.179** | **0.668 ± 0.199** | **0.865 ± 0.081** |
+| KNN | 0.677 ± 0.151 | 0.639 ± 0.166 | 0.852 ± 0.091 |
+| SVM | 0.647 ± 0.144 | 0.615 ± 0.152 | 0.859 ± 0.085 |
+| LSTM | 0.454 | 0.396 | 0.675 |
+| Şans (en sık sınıf) | 0.302 ± 0.035 | 0.116 ± 0.011 | 0.500 |
+
+LSTM, 63 denekte ilk 1–2 epoch'tan sonra aşırı öğreniyor (`results/figures/lstm_training_curves.png`);
+öznitelik tabanlı RF bu veri boyutunda belirgin biçimde daha iyi. Grafikler: `results/figures/`.
+
+## Demo
+
+![demo](docs/demo.png)
+
+"Örnek denek" modunda, seçilen deneği eğitimde hiç görmemiş fold modeli kullanılır (dürüst demo).
+
+## İleri analizler
+
+`python scripts/run_advanced.py` → `results/advanced/` (ayrıntı: [`results/advanced/README.md`](results/advanced/README.md))
+
+| Soru | Sonuç |
+|---|---|
+| Literatürdeki yüksek doğruluklar neden yanıltıcı? | Aynı RF ile **pencere bazlı (sızıntılı) CV %86,9**, denek bazlı (dürüst) %62,4 (pencere düzeyi) → **+24,5 puan şişme** |
+| Model şanstan iyi mi? | 10×5 tekrarlı CV **%70,2 ± 2,6**; bootstrap %95 GA %57–79; **permütasyon testi p = 0,005** (200 karıştırmanın en iyisi %40) |
+| Hastalığın dinamik izi var mı? | **DFA-α Huntington 0,63 vs Kontrol 0,94** (Mann-Whitney p = 0,00015) – Hausdorff 1997 yeniden üretildi; sınıflandırmaya eklenince iyileşme yok (ΔMacro-F1 −0,019) |
+| Model ne zaman emin değil? | Conformal tahmin, hedef %90 → gerçekleşen **%91,6**; ort. küme 2,41; en sık belirsizlik **Parkinson + Huntington** |
+
+![ileri analizler](results/advanced/leakage.png)
+
+## Adım – telefonla yürüyüş ölçümü (web uygulaması)
+
+**Canlı:** https://latifirgin.github.io/gait-ndd/ (iPhone Safari / Android Chrome, kurulum gerektirmez) · kaynak: [`web/`](web/)
+
+Telefon ön cepte 60–120 s yürüyüş → tempo, adım düzensizliği (CoV), sol-sağ dengesizliği, düzenlilik;
+yürüyüş imzası (Poincaré grafiği), sade dilde açıklama, PDF rapor, kişi bazlı gidişat.
+Elde sallama gibi yürüyüş olmayan kayıtları reddeder. Ölçümler cihazda kalır; kullanıcı **açık rıza** verirse
+yalnızca sonuç değerleri (isim/konum/ham sinyal olmadan) Google Apps Script üzerinden
+araştırma tablosuna gönderilir ([`web/apps-script/Code.gs`](web/apps-script/Code.gs)).
+Araştırma prototipidir; klinik olarak doğrulanmamıştır, tanı aracı değildir.
+
 ## Repo yapısı
 
 ```

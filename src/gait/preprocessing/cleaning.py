@@ -21,6 +21,10 @@ import numpy as np
 import pandas as pd
 
 
+class SensorFailure(ValueError):
+    """Bir ayağın sensörü kaydın büyük bölümünde fizyolojik olmayan değer üretiyor."""
+
+
 def trim_start(df: pd.DataFrame, time_column: str, trim_s: float) -> pd.DataFrame:
     return df.loc[df[time_column] > trim_s].copy()
 
@@ -65,9 +69,13 @@ def clean_subject(
     n_raw = len(df)
     d = trim_start(df, time_column, pre["trim_start_s"]).reset_index(drop=True)
     stride_cols = pre["outlier_channels"]
-    phys = physiological_mask(d, stride_cols, pre["stride_min_s"], pre["stride_max_s"])
-    if phys.sum() == 0:
-        raise ValueError("Fizyolojik sınırlar içinde hiç adım kalmadı.")
+    lo, hi = pre["stride_min_s"], pre["stride_max_s"]
+    min_frac = pre.get("min_channel_valid_fraction", 0.5)
+    for c in stride_cols:                      # kanal bazlı arıza denetimi (enterpolasyonla kurtarılamaz)
+        frac = float(d[c].between(lo, hi).mean()) if len(d) else 0.0
+        if frac < min_frac:
+            raise SensorFailure(f"{c}: adımların yalnızca %{100 * frac:.0f}'i fizyolojik sınırda (sensör arızası)")
+    phys = physiological_mask(d, stride_cols, lo, hi)
     iqr = iqr_mask(d, stride_cols, pre["iqr_k"], base_mask=phys)
     valid = phys & iqr
     d = interpolate_invalid(d, channels, valid)
@@ -91,15 +99,24 @@ def clean_all(
     for sid, part in steps.groupby("subject_id", sort=False):
         label = int(part["label"].iloc[0])
         body = part.drop(columns=["subject_id", "label"])
-        clean, rep = clean_subject(body, pre, time_column, channels)
-        rep.update(subject_id=sid, label=label, dropped=len(clean) < pre["min_valid_steps"])
+        try:
+            clean, rep = clean_subject(body, pre, time_column, channels)
+        except SensorFailure as e:
+            reports.append({"subject_id": sid, "label": label, "n_raw": len(body), "n_trimmed": 0,
+                            "n_physio_invalid": len(body), "n_iqr_invalid": 0, "n_after": 0,
+                            "dropped": True, "drop_reason": str(e)})
+            continue
+        too_few = len(clean) < pre["min_valid_steps"]
+        rep.update(subject_id=sid, label=label, dropped=too_few,
+                   drop_reason=f"temizlik sonrası {len(clean)} adım (< {pre['min_valid_steps']})" if too_few else "")
         reports.append(rep)
         if not rep["dropped"]:
             clean.insert(0, "label", label)
             clean.insert(0, "subject_id", sid)
             frames.append(clean)
     report = pd.DataFrame(reports)
-    report["pct_invalid"] = 100 * (report["n_physio_invalid"] + report["n_iqr_invalid"]) / report["n_after"]
+    n_after = report["n_after"].replace(0, np.nan)
+    report["pct_invalid"] = (100 * (report["n_physio_invalid"] + report["n_iqr_invalid"]) / n_after).fillna(100.0)
     cols = ["subject_id", "label", "n_raw", "n_trimmed", "n_physio_invalid", "n_iqr_invalid",
-            "n_after", "pct_invalid", "dropped"]
+            "n_after", "pct_invalid", "dropped", "drop_reason"]
     return pd.concat(frames, ignore_index=True), report[cols]

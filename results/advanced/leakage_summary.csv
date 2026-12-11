@@ -1,0 +1,6 @@
+,,accuracy,accuracy,macro_f1,macro_f1
+,,mean,std,mean,std
+yontem,duzey,,,,
+Denek bazlı (dürüst),denek,0.695,0.028,0.691,0.027
+Denek bazlı (dürüst),pencere,0.624,0.024,0.619,0.022
+Pencere bazlı (sızıntılı),pencere,0.869,0.003,0.869,0.004
