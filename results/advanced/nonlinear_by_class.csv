@@ -1,0 +1,6 @@
+,stride_l__dfa_alpha,stride_l__sampen,stride_r__dfa_alpha,stride_r__sampen
+,median,median,median,median
+Kontrol,0.938,1.835,0.953,1.931
+Parkinson,0.84,1.833,0.958,1.848
+Huntington,0.627,2.004,0.626,2.006
+ALS,0.947,1.896,0.908,1.728
