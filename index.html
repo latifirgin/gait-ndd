@@ -332,12 +332,12 @@ const Q = new URLSearchParams(location.search);
 const TEST = Q.has("test");
 const COUNTDOWN = TEST ? 1 : 10;
 const NS = "http://www.w3.org/2000/svg";
-const VERSION = "v0.8";
+const VERSION = "v0.9";
 /* Paylaşım yapılandırması: endpoint boşsa paylaşım kartı hiç görünmez, hiçbir veri gönderilmez. */
 const SHARE = Object.assign({
-  endpoint: "",          // Google Apps Script web uygulaması URL'si
-  controller: "",        // veri sorumlusu (ad soyad / ekip adı)
-  contact: "",           // iletişim e-postası
+  endpoint: "https://script.google.com/macros/s/AKfycby8WIa0nRXRkDSwS1O_RpbuvMCYHXzjG-aVo8c2XHj-0s7OF5FSIWYM6KMMIOTSiJ4Byw/exec",
+  controller: "Latif İrgin",
+  contact: "abdullatifirgin78@gmail.com",
   purpose: "Telefonla yürüyüş ölçümü yönteminin geliştirilmesi ve doğrulanması (öğrenci araştırma projesi)",
   retention: "Proje süresince, en fazla 2 yıl",
   consentVersion: "r1",
