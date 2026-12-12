@@ -150,6 +150,7 @@
   .prow .hd { display:flex; justify-content:space-between; align-items:baseline; gap:12px; }
   .prow .q { font-size:15px; color:var(--mute); }
   .prow .w { font-size:24px; font-weight:700; line-height:1.15; }
+  .prow .w.na { color:var(--mute); font-size:20px; }
   .prow .w.good { color:var(--a); } .prow .w.warn { color:#8A5B07; } .prow .w.bad { color:var(--bad); }
   @media (prefers-color-scheme: dark) { .prow .w.warn { color:#E8B657; } }
   .prow .num { font-size:15px; font-weight:700; color:var(--mute); white-space:nowrap; font-variant-numeric:tabular-nums; }
@@ -332,7 +333,7 @@ const Q = new URLSearchParams(location.search);
 const TEST = Q.has("test");
 const COUNTDOWN = TEST ? 1 : 10;
 const NS = "http://www.w3.org/2000/svg";
-const VERSION = "v0.9";
+const VERSION = "v1.0";
 /* Paylaşım yapılandırması: endpoint boşsa paylaşım kartı hiç görünmez, hiçbir veri gönderilmez. */
 const SHARE = Object.assign({
   endpoint: "https://script.google.com/macros/s/AKfycby8WIa0nRXRkDSwS1O_RpbuvMCYHXzjG-aVo8c2XHj-0s7OF5FSIWYM6KMMIOTSiJ4Byw/exec",
@@ -496,7 +497,7 @@ document.addEventListener("visibilitychange", () => {
 })();
 
 /* ---------------- sonuç ---------------- */
-const STATUS = { good: "normal aralıkta", warn: "sınırda", bad: "yüksek", na: "hesaplanamadı" };
+const STATUS = { good: "normal aralıkta", warn: "sınırda", bad: "yüksek", na: "deneysel" };
 const METRICS = [
   { key: "stride_cov_pct", name: "Adım düzensizliği", fmt: v => pct(v),
     why: "Adım çiftlerinin süresi birbirinden ne kadar farklı (değişkenlik katsayısı). Sağlıklı yetişkinlerde genellikle %1–3." },
@@ -550,7 +551,8 @@ function render(raw, meta) {
 
   const prev = store.get().filter(h => h.date !== meta.date && (h.tag || "") === (meta.tag || "")).slice(-1)[0];
   $("metrics").innerHTML = METRICS.map(m => {
-    const v = r[m.key], st = Gait.rate(m.key, v), ref = Gait.REFERENCE[m.key];
+    const v = r[m.key], ref = Gait.REFERENCE[m.key];
+    const st = m.key === "step_asymmetry_pct" && r.asymmetry_reliable === false ? "na" : Gait.rate(m.key, v);
     let scale = "";
     if ("good" in ref) {
       const max = ref.warn * 2, pos = x => Math.min(99, Math.max(1, (x / max) * 100));
@@ -604,28 +606,33 @@ function profileRows(r, steps) {
   const { a, b } = sideStats(steps), diff_ms = Math.abs(a - b) * 1000;
   const rhythm = cad < 85 ? ["bad", "Yavaş"] : cad < 95 ? ["warn", "Biraz yavaş"] : cad <= 130 ? ["good", "Normal"] : ["warn", "Hızlı"];
   const order = cov <= 3 ? ["good", "Düzenli"] : cov <= 5 ? ["warn", "Biraz değişken"] : ["bad", "Değişken"];
-  const bal = asym <= 4 ? ["good", "Dengeli"] : asym <= 8 ? ["warn", "Hafif fark var"] : ["bad", "Belirgin fark var"];
+  const balReliable = r.asymmetry_reliable !== false;
+  const bal = !balReliable ? ["na", "Deneysel – yorumlanmıyor"]
+    : asym <= 4 ? ["good", "Dengeli"] : asym <= 8 ? ["warn", "Hafif fark var"] : ["bad", "Belirgin fark var"];
   return [
     { id: "rhythm", q: "Ne hızda yürüyorsunuz?", st: rhythm, num: `${fmt(cad, 0)} adım/dk`,
       say: `Dakikada ${fmt(cad, 0)} adım atıyorsunuz; her adımınız ortalama ${fmt(r.step_time_s, 2)} saniye sürüyor. Rahat yürüyüşte yetişkinlerde tipik aralık 95–130 adım/dk.` },
     { id: "order", q: "Adımlarınız birbirine benziyor mu?", st: order, num: pct(cov),
       say: `Bir adım çiftiniz ortalama ${fmt(r.stride_time_s, 2)} saniye ve bu süre adımdan adıma yaklaşık ±${fmt(sd_ms, 0)} milisaniye oynuyor. ` +
            (order[0] === "good" ? "Bu, sağlıklı yetişkinlerde görülen düzen aralığında." : "Sağlıklı yetişkinlerde bu oynama genellikle daha az (%3'ün altında).") },
-    { id: "balance", q: "İki tarafınız eşit mi?", st: bal, num: pct(asym),
-      say: `Tek ve çift adımlarınız arasında ortalama ${fmt(diff_ms, 0)} milisaniye fark var. ` +
-           (bal[0] === "good" ? "İki taraf neredeyse aynı zamanlamayla adım atıyor." : "Bir bacak diğerinden belirgin şekilde farklı zamanlamayla adım atıyor olabilir.") },
+    { id: "balance", q: "İki tarafınız eşit mi?", st: bal, num: balReliable ? pct(asym) : "–",
+      say: !balReliable
+        ? "Telefon tek cepte durduğu için diğer bacağın adım zamanı net ölçülemiyor. İki telefonla aynı anda yapılan testte aynı yürüyüş için %0,4 ile %36 arasında değerler çıktı; bu yüzden bu ölçümü şimdilik yorumlamıyoruz."
+        : `Tek ve çift adımlarınız arasında ortalama ${fmt(diff_ms, 0)} milisaniye fark var. ` +
+          (bal[0] === "good" ? "İki taraf neredeyse aynı zamanlamayla adım atıyor." : "Bir bacak diğerinden belirgin şekilde farklı zamanlamayla adım atıyor olabilir.") },
   ];
 }
 function summaryText(rows) {
-  const bad = rows.filter(x => x.st[0] !== "good");
-  if (!bad.length) return "Yürüyüşünüz normal tempoda, düzenli ve dengeli görünüyor.";
+  const bad = rows.filter(x => x.st[0] !== "good" && x.st[0] !== "na");
+  const balOk = rows.find(x => x.id === "balance")?.st[0] === "good";
+  if (!bad.length) return balOk ? "Yürüyüşünüz normal tempoda, düzenli ve dengeli görünüyor." : "Yürüyüşünüz normal tempoda ve düzenli görünüyor.";
   const names = { rhythm: "temponuz normalin dışında", order: "adım süreleriniz beklenenden değişken", balance: "iki tarafınız arasında zamanlama farkı var" };
   const list = bad.map(x => names[x.id]);
   const s = list.length === 1 ? list[0] : list.slice(0, -1).join(", ") + " ve " + list[list.length - 1];
   return s.charAt(0).toLocaleUpperCase("tr-TR") + s.slice(1) + ". Ayrıntılar aşağıda.";
 }
 function nextSteps(rows, r) {
-  const any = rows.some(x => x.st[0] !== "good"), severe = rows.some(x => x.st[0] === "bad");
+  const any = rows.some(x => x.st[0] === "warn" || x.st[0] === "bad"), severe = rows.some(x => x.st[0] === "bad");
   const out = [];
   if (r.warnings.length || r.stride_regularity < 0.5) out.push("Ölçüm koşulları ideal değildi. Düz ve en az 15–20 metrelik bir yolda, dönüşleri yavaş yaparak tekrar ölçün.");
   if (!any) out.push("Gidişatı izlemek için aynı koşullarda (aynı yol, aynı ayakkabı, günün benzer saati) haftada bir ölçün.");
@@ -656,7 +663,7 @@ function drawPoincare(svg, steps) {
 function poincareText(p, r) {
   const share = Math.round(100 * p.inZone);
   let t = `Adımlarınızın %${share}'i yeşil düzen alanında. `;
-  if (r.step_asymmetry_pct > 6) t += "Noktalar köşegenin iki yanında iki ayrı kümeye bölünmüş: kısa adımı uzun, uzun adımı kısa izliyor. Bu, iki bacağın farklı zamanlamayla adım attığını gösterir.";
+  if (r.asymmetry_reliable !== false && r.step_asymmetry_pct > 6) t += "Noktalar köşegenin iki yanında iki ayrı kümeye bölünmüş: kısa adımı uzun, uzun adımı kısa izliyor. Bu, iki bacağın farklı zamanlamayla adım attığını gösterir.";
   else if (share >= 80) t += "Noktalar köşegen üzerinde sıkı bir küme oluşturuyor: her adımınız bir öncekine çok benziyor.";
   else if (share >= 50) t += "Kümenin bir kısmı alanın dışına taşıyor: adımlarınız arada bir öncekinden belirgin biçimde farklı.";
   else t += "Noktalar geniş bir alana dağılmış: adım süreleriniz adımdan adıma belirgin biçimde değişiyor.";

@@ -9,3 +9,11 @@ tempo, stride süresi, değişkenlik (CoV), adım asimetrisi, düzenlilik (otoko
 
 Yerelde: `python -m http.server` → telefonda sensör için **https** gerekir (GitHub Pages).
 Araştırma prototipidir; tanı aracı değildir. Veriler yalnızca cihazda (localStorage) tutulur.
+
+## Testler
+
+`node --test web/tests/*.test.js` (bağımlılık yok, Node ≥ 18). GitHub CI her PR'da çalıştırır.
+Kabul edilmesi gerekenler: iPhone 60 Hz, Android 50/100 Hz (ters eksen işareti), cepte ters duran telefon,
+zayıf karşı ayak, yavaş/hızlı/değişken/asimetrik yürüyüş, başta-sonda bekleme, dönüşler.
+Reddedilmesi gerekenler: 6 farklı elde sallama/titreme senaryosu, hareketsiz telefon, çok kısa kayıt.
+Not: testler sentetik sinyallerle yapılır; gerçek telefon kayıtlarıyla doğrulama henüz yapılmadı.

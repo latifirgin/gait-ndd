@@ -9,7 +9,9 @@
  *  1. Düzensiz örnekleri 50 Hz'e doğrusal enterpolasyon.
  *  2. Yönelimden bağımsız büyüklük |a| − ortalama  (telefon cepte nasıl durursa dursun).
  *  3. 0.5–3 Hz Butterworth bant geçiren, ileri-geri (sıfır faz) → adım frekansı bandı.
- *  4. Adım periyodu otokorelasyondan; her beklenen adım penceresinde en güçlü tepe (zayıf karşı ayak
+ *  4. Stride (adım çifti) süreleri yalnızca telefonun bulunduğu taraftaki güçlü vuruşlardan;
+ *     sol-sağ asimetrisi tek cepten güvenilir ölçülemediği için 'deneysel' işaretlidir.
+ *  4b. Adım periyodu otokorelasyondan; her beklenen adım penceresinde en güçlü tepe (zayıf karşı ayak
  *     vuruşlarını kaçırmaz); parabolik alt-örnek zamanlama. Dönüş/duraklama stride'ları CoV'dan hariç.
  *  5. Başta/sonda 3 s atılır (başlama/durma), 0.25–1.5 s dışındaki adım aralıkları atılır.
  *
@@ -218,13 +220,23 @@
     steps = steps.filter(s => s >= 0.25 && s <= 1.5);
     if (steps.length < 20) return { ok: false, error: `Yeterli adım bulunamadı (${steps.length}). Düz bir koridorda en az 30 s kesintisiz yürüyün.` };
 
+    // Telefon tek cepte: o taraftaki ayağın vuruşu keskin, karşı ayağınki zayıf ve zamanlaması belirsiz.
+    // Adım çifti (stride) süresini YALNIZCA güçlü taraftaki ardışık vuruşlardan hesapla (aynı ayak, net zaman).
+    const amp = [0, 1].map(par => mean(peaks.filter((_, i) => i % 2 === par).map(i => seg[i])));
+    const strongPar = amp[0] >= amp[1] ? 0 : 1;
+    const sideRatio = Math.min(amp[0], amp[1]) / Math.max(amp[0], amp[1]);
     const strides = [];
-    for (let i = 2; i < stepT.length; i++) {
+    for (let i = strongPar + 2; i < stepT.length; i += 2) {
       const s = stepT[i] - stepT[i - 2];
       if (s >= 0.5 && s <= 3.0) strides.push(s);
     }
+    // Dönüş/duraklama stride'larını çıkar: kişinin KENDİ dağılımına göre sağlam (MAD tabanlı) sınır.
+    // Gerçek kayıt (13 Ara): koridor sonundaki 2 dönüş stride'ı (1,34 s ve 1,25 s; tipik 1,04 s) CoV'u %2,8'den %5,7'ye çıkarıyordu.
+    // Sınır kişinin yayılımıyla genişler → gerçekten değişken yürüyüşte (ör. Huntington) değişkenlik silinmez.
     const medStride = median(strides);
-    const stridesClean = strides.filter(v => v >= 0.6 * medStride && v <= 1.5 * medStride);
+    const mad = 1.4826 * median(strides.map(v => Math.abs(v - medStride)));
+    const band = Math.max(3.5 * mad, 0.06 * medStride);
+    const stridesClean = strides.filter(v => v >= 0.6 * medStride && v <= 1.5 * medStride && Math.abs(v - medStride) <= band);
     const odd = steps.filter((_, i) => i % 2 === 0), even = steps.filter((_, i) => i % 2 === 1);
     const mo = mean(odd), me = mean(even);
 
@@ -249,6 +261,10 @@
       excluded_strides: strides.length - stridesClean.length,
       step_cov_pct: 100 * std(steps) / mean(steps),
       step_asymmetry_pct: 100 * Math.abs(mo - me) / ((mo + me) / 2),
+      // Tek cepteki telefonla sol-sağ zamanlama farkı güvenilir ölçülemez (karşı ayak vuruş zamanı belirsiz).
+      // İki telefonlu gerçek testte aynı yürüyüş için %0,4 ile %35,7 arası değerler çıktı → yalnızca deneysel.
+      asymmetry_reliable: false,
+      side_amplitude_ratio: sideRatio,
       step_regularity: ad1.value,
       stride_regularity: ad2.value,
       symmetry_ratio: ad2.value > 0 ? ad1.value / ad2.value : NaN,
